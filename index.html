@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Window Watcher - Cozy Tally Prototype</title>
+<style>
+  :root {
+    --sky-color: #a8d8ea;
+    --ambient-tint: rgba(0, 0, 0, 0);
+    --blur-amount: 0px;
+  }
+
+
+  * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+
+
+  body {
+    background: #1e1b18;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+  }
+
+
+  /* Main 2.5D Diorama Container */
+  #game-viewport {
+    position: relative;
+    width: 900px;
+    height: 600px;
+    background: var(--sky-color);
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    transition: background 4s ease;
+  }
+
+
+  /* Layer 10: Distant Hills/Trees */
+  .bg-hills {
+    position: absolute;
+    bottom: 240px;
+    width: 100%;
+    height: 180px;
+    background: #6b8e78;
+    border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+    z-index: 10;
+  }
+
+
+  /* Layer 20: Two-Lane Road */
+  .road {
+    position: absolute;
+    bottom: 130px;
+    width: 100%;
+    height: 130px;
+    background: #4a4e54;
+    border-top: 6px solid #7d8287;
+    border-bottom: 8px solid #35383d;
+    z-index: 20;
+  }
+  .road-divider {
+    position: absolute;
+    top: 48%;
+    width: 100%;
+    height: 4px;
+    background: repeating-linear-gradient(90deg, #e0c068 0, #e0c068 35px, transparent 35px, transparent 70px);
+  }
+
+
+  /* Layer 30: Entities (Cars & Distractions) */
+  #entity-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+
+  .entity {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: white;
+    border-radius: 6px;
+    box-shadow: 0 6px 8px rgba(0,0,0,0.35);
+  }
+  /* Far lane (Right to Left) - slightly smaller for 2.5D depth */
+  .lane-rtl { top: 345px; height: 34px; }
+  /* Near lane (Left to Right) - slightly larger */
+  .lane-ltr { top: 400px; height: 40px; }
+
+
+  .car { width: 75px; }
+  .car::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    width: 45%;
+    height: 14px;
+    background: rgba(255,255,255,0.4);
+    border-radius: 3px;
+  }
+  .distraction {
+    width: 24px;
+    height: 28px !important;
+    border-radius: 50%;
+    background: #e67e22;
+    font-size: 11px;
+  }
+
+
+  /* Layer 40: Foreground Foliage Creating the "Gap" */
+  #foliage-container {
+    position: absolute;
+    inset: -30px;
+    z-index: 40;
+    pointer-events: none;
+    transition: transform 2.5s ease-in-out;
+  }
+  .bush {
+    position: absolute;
+    background: #2d4c2b;
+    border-radius: 50%;
+    filter: blur(1.5px) drop-shadow(0 8px 12px rgba(0,0,0,0.5));
+    animation: gentleSway 4s ease-in-out infinite alternate;
+  }
+  .bush-light { background: #3e6b3b; }
+
+
+  @keyframes gentleSway {
+    from { transform: rotate(-1.5deg) translateX(-3px); }
+    to { transform: rotate(1.5deg) translateX(3px); }
+  }
+
+
+  /* Layer 45: Day/Night & Rain Window Effects */
+  #weather-glass {
+    position: absolute;
+    inset: 0;
+    z-index: 45;
+    background: var(--ambient-tint);
+    backdrop-filter: blur(var(--blur-amount));
+    transition: background 4s ease, backdrop-filter 2s ease;
+    pointer-events: none;
+  }
+
+
+  /* Layer 50: Wooden Window Frame */
+  .window-frame {
+    position: absolute;
+    inset: 0;
+    border: 26px solid #5c3a21;
+    box-shadow: inset 0 0 25px rgba(0,0,0,0.8);
+    z-index: 50;
+    pointer-events: none;
+  }
+  .window-sill {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 145px;
+    background: #422815;
+    border-top: 8px solid #6e472b;
+    z-index: 55;
+  }
+
+
+  /* Layer 60: Notepads & Tally Marks */
+  .desk-area {
+    position: absolute;
+    bottom: 8px;
+    width: 100%;
+    height: 135px;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 50px;
+    z-index: 60;
+  }
+
+
+  .notepad {
+    width: 340px;
+    height: 125px;
+    background: #f4ebd9;
+    border-radius: 4px;
+    padding: 10px 14px;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.6);
+    background-image: repeating-linear-gradient(transparent, transparent 22px, #b8cce4 23px);
+    position: relative;
+    overflow: hidden;
+  }
+
+
+  .notepad-header {
+    font-size: 12px;
+    font-weight: bold;
+    color: #444;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    background: #f4ebd9;
+  }
+
+
+  .tally-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-content: flex-start;
+    height: 85px;
+    overflow-y: auto;
+  }
+
+
+  .tally-group {
+    position: relative;
+    width: 28px;
+    height: 24px;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+
+  .stroke {
+    width: 3px;
+    height: 22px;
+    background: #222;
+    border-radius: 2px;
+  }
+
+
+  .slash {
+    position: absolute;
+    width: 32px;
+    height: 3px;
+    background: #b83227;
+    top: 10px;
+    left: -2px;
+    transform: rotate(-28deg);
+    border-radius: 2px;
+  }
+
+
+  /* HUD & Overlays */
+  #hud {
+    position: absolute;
+    top: 34px;
+    left: 40px;
+    right: 40px;
+    display: flex;
+    justify-content: space-between;
+    z-index: 70;
+    color: #fff;
+    text-shadow: 1px 1px 4px rgba(0,0,0,0.8);
+    font-size: 14px;
+  }
+  .badge {
+    background: rgba(0,0,0,0.55);
+    padding: 6px 12px;
+    border-radius: 4px;
+  }
+
+
+  #overlay-screen {
+    position: absolute;
+    inset: 0;
+    background: rgba(20, 16, 12, 0.85);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #f4ebd9;
+    text-align: center;
+    padding: 30px;
+  }
+  #overlay-screen h1 { font-size: 32px; margin-bottom: 12px; color: #e0c068; }
+  #overlay-screen p { max-width: 540px; line-height: 1.5; margin-bottom: 20px; font-size: 15px; }
+  button {
+    padding: 12px 28px;
+    font-size: 18px;
+    font-family: inherit;
+    font-weight: bold;
+    background: #e0c068;
+    color: #1e1b18;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button:hover { background: #f0d484; }
+</style>
+</head>
+<body>
+
+
+<div id="game-viewport">
+  <div id="hud">
+    <div class="badge">Time: <span id="time-display">0.0</span>s | Best: <span id="best-time">0.0</span>s</div>
+    <div class="badge" id="event-status">Weather: Clear Day</div>
+    <div class="badge">Best Counts — L→R: <span id="best-ltr">0</span> | R→L: <span id="best-rtl">0</span></div>
+  </div>
+
+
+  <!-- Layer 10 -->
+  <div class="bg-hills"></div>
+
+
+  <!-- Layer 20 -->
+  <div class="road">
+    <div class="road-divider"></div>
+  </div>
+
+
+  <!-- Layer 30 -->
+  <div id="entity-layer"></div>
+
+
+  <!-- Layer 40: Greenery creating a viewing gap in the center -->
+  <div id="foliage-container">
+    <!-- Left Bushes -->
+    <div class="bush" style="width: 340px; height: 340px; left: -40px; top: 180px;"></div>
+    <div class="bush bush-light" style="width: 280px; height: 280px; left: 80px; top: 260px;"></div>
+    <!-- Right Bushes -->
+    <div class="bush" style="width: 350px; height: 350px; right: -40px; top: 170px;"></div>
+    <div class="bush bush-light" style="width: 270px; height: 270px; right: 90px; top: 250px;"></div>
+    <!-- Top Hanging Canopy -->
+    <div class="bush" style="width: 450px; height: 280px; left: 80px; top: -60px;"></div>
+    <div class="bush bush-light" style="width: 450px; height: 270px; right: 80px; top: -50px;"></div>
+  </div>
+
+
+  <!-- Layer 45 -->
+  <div id="weather-glass"></div>
+
+
+  <!-- Layer 50 -->
+  <div class="window-frame"></div>
+  <div class="window-sill"></div>
+
+
+  <!-- Layer 60 -->
+  <div class="desk-area">
+    <div class="notepad">
+      <div class="notepad-header">
+        <span>LEFT → RIGHT [S = | , D = /]</span>
+        <span>Count: <span id="count-ltr">0</span></span>
+      </div>
+      <div class="tally-grid" id="tally-ltr"></div>
+    </div>
+
+
+    <div class="notepad">
+      <div class="notepad-header">
+        <span>RIGHT → LEFT [J = | , K = /]</span>
+        <span>Count: <span id="count-rtl">0</span></span>
+      </div>
+      <div class="tally-grid" id="tally-rtl"></div>
+    </div>
+  </div>
+
+
+  <!-- Start / Game Over Overlay -->
+  <div id="overlay-screen">
+    <h1 id="overlay-title">Window Watcher</h1>
+    <p id="overlay-desc">
+      Watch the road through the gap in the bushes.<br><br>
+      <strong>Left → Right cars:</strong> Press <b>S</b> (1–4) and <b>D</b> (5th slash).<br>
+      <strong>Right → Left cars:</strong> Press <b>J</b> (1–4) and <b>K</b> (5th slash).<br><br>
+      Ignore walkers/bikers. Don't miss a car or miscount!
+    </p>
+    <button id="start-btn">Start Counting</button>
+  </div>
+</div>
+
+
+<script>
+  const state = {
+    running: false,
+    startTime: 0,
+    elapsed: 0,
+    entities: [],
+    counts: { ltr: 0, rtl: 0 },
+    spawnTimer: 0,
+    eventTimer: 0,
+    isRushHour: false,
+    isNight: false,
+    gapOffsetX: 0
+  };
+
+
+  // Load High Scores from LocalStorage
+  const highScores = {
+    bestTime: 0, bestLtr: 0, bestRtl: 0
+  };
+  try {
+    const savedScores = localStorage.getItem('windowWatcherScores');
+    if (savedScores) {
+      const parsedScores = JSON.parse(savedScores);
+      if (
+        !parsedScores ||
+        !Number.isFinite(parsedScores.bestTime) ||
+        !Number.isFinite(parsedScores.bestLtr) ||
+        !Number.isFinite(parsedScores.bestRtl)
+      ) {
+        throw new Error('Saved high scores have an invalid format');
+      }
+      Object.assign(highScores, parsedScores);
+    }
+  } catch (error) {
+    console.error('Unable to load saved high scores:', error);
+  }
+  updateHighScoreUI();
+
+
+  const carColors = ['#c0392b', '#2980b9', '#d4ac0d', '#ecf0f1', '#8e44ad', '#16a085'];
+  const entityLayer = document.getElementById('entity-layer');
+  const overlay = document.getElementById('overlay-screen');
+  const startBtn = document.getElementById('start-btn');
+
+
+  startBtn.addEventListener('click', startGame);
+
+
+  function startGame() {
+    state.running = true;
+    state.startTime = performance.now();
+    state.elapsed = 0;
+    state.entities.forEach(e => e.el.remove());
+    state.entities = [];
+    state.counts = { ltr: 0, rtl: 0 };
+    state.spawnTimer = 1.0;
+    state.eventTimer = 8.0;
+    state.isRushHour = false;
+    state.isNight = false;
+    state.gapOffsetX = 0;
+
+
+    // Reset visuals
+    document.getElementById('tally-ltr').innerHTML = '';
+    document.getElementById('tally-rtl').innerHTML = '';
+    document.getElementById('count-ltr').textContent = '0';
+    document.getElementById('count-rtl').textContent = '0';
+
+
+
+document.getElementById('foliage-container').style.transform = 'translateX(0px)';document.documentElement.style.setProperty('--blur-amount', '0px');document.documentElement.style.setProperty('--ambient-tint', 'rgba(0,0,0,0)');document.documentElement.style.setProperty('--sky-color', '#a8d8ea');document.getElementById('event-status').textContent = 'Weather: Clear Day';
+overlay.style.display = 'none';lastFrame = performance.now();requestAnimationFrame(gameLoop);}
+
+
+function endGame(reason) {state.running = false;if (state.elapsed > highScores.bestTime) highScores.bestTime = state.elapsed;if (state.counts.ltr > highScores.bestLtr) highScores.bestLtr = state.counts.ltr;if (state.counts.rtl > highScores.bestRtl) highScores.bestRtl = state.counts.rtl;localStorage.setItem('windowWatcherScores', JSON.stringify(highScores));updateHighScoreUI();
+document.getElementById('overlay-title').textContent = 'Game Over!';document.getElementById('overlay-desc').textContent = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(1)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}`;startBtn.textContent = 'Try Again';overlay.style.display = 'flex';}
+function updateHighScoreUI() {document.getElementById('best-time').textContent = highScores.bestTime.toFixed(1);document.getElementById('best-ltr').textContent = highScores.bestLtr;document.getElementById('best-rtl').textContent = highScores.bestRtl;}
+// Keyboard Tally Logic
+window.addEventListener('keydown', (e) => {
+  if (!state.running) return;
+  const key = e.key.toLowerCase();
+  if (key === 's' || key === 'd') {
+    handleInput('ltr', key === 'd');
+  } else if (key === 'j' || key === 'k') {
+    handleInput('rtl', key === 'k');
+  }
+});
+function handleInput(dir, isSlashKey) {const nextCount = state.counts[dir] + 1;const expectsSlash = (nextCount % 5 === 0);
+// Check wrong stroke type
+if (isSlashKey !== expectsSlash) {endGame(expectsSlash ? `Wrong stroke! Every 5th car needs a SLASH (${dir === 'ltr' ? 'D' : 'K'}).` : `Wrong stroke! Use a vertical line (${dir === 'ltr' ? 'S' : 'J'}) for cars 1–4.`);return;}
+// Find oldest uncounted car in that direction that is visible/near the gap
+const visibleMin = 220 + state.gapOffsetX;const visibleMax = 680 + state.gapOffsetX;
+const targetCar = state.entities.find(ent =>ent.type === 'car' &&ent.dir === dir &&!ent.counted &&ent.x + ent.width > visibleMin &&ent.x < visibleMax);
+if (!targetCar) {endGame(`You tallied a ${dir === 'ltr' ? 'Left → Right' : 'Right → Left'} car when none was in the gap!`);return;}
+targetCar.counted = true;targetCar.el.style.opacity = '0.65';state.counts[dir] = nextCount;document.getElementById(`count-${dir}`).textContent = nextCount;renderTallyMark(dir, nextCount);}
+function renderTallyMark(dir, count) {const grid = document.getElementById(`tally-${dir}`);const remainder = count % 5;
+if (remainder === 1) {const group = document.createElement('div');group.className = 'tally-group';grid.appendChild(group);}
+const currentGroup = grid.lastElementChild;const mark = document.createElement('div');mark.className = remainder === 0 ? 'slash' : 'stroke';
+// Slight organic tilt for hand-drawn feel
+if (remainder !== 0) {const tilt = (Math.random() * 6 - 3).toFixed(1);mark.style.transform = `rotate(${tilt}deg)`;}currentGroup.appendChild(mark);grid.scrollTop = grid.scrollHeight;}
+function spawnEntity() {const dir = Math.random() < 0.5 ? 'ltr' : 'rtl';const isDistraction = Math.random() < 0.22; // 22% chance of biker/walker
+const el = document.createElement('div');
+el.className = `entity lane-${dir} ${isDistraction ? 'distraction' : 'car'}`;
+const width = isDistraction ? 24 : 75;const startX = dir === 'ltr' ? -90 : 920;const baseSpeed = isDistraction ? 95 : (state.isRushHour ? 310 : 210);const speed = baseSpeed + (Math.random() * 50 - 25);
+if (isDistraction) {el.textContent = '🚲';} else {el.style.background = carColors[Math.floor(Math.random() * carColors.length)];}
+el.style.left = `${startX}px`;entityLayer.appendChild(el);
+state.entities.push({el, dir, type: isDistraction ? 'distraction' : 'car',x: startX, width, speed, counted: false});}
+function triggerRandomEvent() {const events = ['wind', 'rain', 'rush', 'daynight', 'clear'];const pick = events[Math.floor(Math.random() * events.length)];const statusEl = document.getElementById('event-status');
+// Reset temporary effects
+state.isRushHour = false;document.documentElement.style.setProperty('--blur-amount', '0px');
+if (pick === 'wind') {state.gapOffsetX = Math.floor(Math.random() * 160) - 80;document.getElementById('foliage-container').style.transform = `translateX(${state.gapOffsetX}px)`;statusEl.textContent = 'Event: Gusty Wind (Gap Shifted!)';} else if (pick === 'rain') {document.documentElement.style.setProperty('--blur-amount', '2.5px');statusEl.textContent = 'Event: Rain on Window';} else if (pick === 'rush') {state.isRushHour = true;statusEl.textContent = 'Event: Peak Traffic!';} else if (pick === 'daynight') {state.isNight = !state.isNight;document.documentElement.style.setProperty('--sky-color', state.isNight ? '#1b263b' : '#a8d8ea');document.documentElement.style.setProperty('--ambient-tint', state.isNight ? 'rgba(10, 15, 35, 0.35)' : 'rgba(0,0,0,0)');statusEl.textContent = state.isNight ? 'Time: Dusk / Night' : 'Time: Clear Day';} else {statusEl.textContent = 'Weather: Calm';}}
+let lastFrame = 0;function gameLoop(now) {if (!state.running) return;const dt = (now - lastFrame) / 1000;lastFrame = now;
+state.elapsed = (now - state.startTime) / 1000;document.getElementById('time-display').textContent = state.elapsed.toFixed(1);
+// Spawn pacing
+state.spawnTimer -= dt;if (state.spawnTimer <= 0) {spawnEntity();const minGap = state.isRushHour ? 0.85 : 1.4;const maxGap = state.isRushHour ? 1.6 : 2.6;state.spawnTimer = minGap + Math.random() * (maxGap - minGap);}
+// Random events every ~10 seconds
+state.eventTimer -= dt;if (state.eventTimer <= 0) {triggerRandomEvent();state.eventTimer = 9 + Math.random() * 5;}
+// Update entities & check missed cars
+const gapPastRight = 690 + state.gapOffsetX;const gapPastLeft = 210 + state.gapOffsetX;
+for (let i = state.entities.length - 1; i >= 0; i--) {const ent = state.entities[i];ent.x += (ent.dir === 'ltr' ? 1 : -1) * ent.speed * dt;ent.el.style.left = `${ent.x}px`;
+// Missed car check once it passes the viewing gap
+if (ent.type === 'car' && !ent.counted) {if (ent.dir === 'ltr' && ent.x > gapPastRight) {endGame('You missed counting a Left → Right car!');return;}if (ent.dir === 'rtl' && (ent.x + ent.width) < gapPastLeft) {endGame('You missed counting a Right → Left car!');return;}}
+// Cleanup off-screen entities
+if (ent.x > 1000 || ent.x < -150) {ent.el.remove();state.entities.splice(i, 1);}}
+requestAnimationFrame(gameLoop);}
+</script>
+</body>
+</html>
