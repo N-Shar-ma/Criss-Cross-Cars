@@ -4,6 +4,14 @@ const CAR_COLORS = Object.freeze(["#c0392b", "#2980b9", "#d4ac0d", "#ecf0f1", "#
 const TIME_DISPLAY_DECIMAL_PLACES = 1
 const MILLISECONDS_PER_SECOND = 1000
 const TALLY_SET_SIZE = 5
+const MIN_SWIPE_DISTANCE = 36
+const SWIPE_AXIS_RATIO = 0.5
+const GAP_VISIBLE_MIN_X = 0.244444
+const GAP_VISIBLE_MAX_X = 0.755556
+const LTR_MISS_X = 0.766667
+const RTL_MISS_X = 0.233333
+const LTR_OFFSCREEN_X = -0.166667
+const RTL_OFFSCREEN_X = 1.111111
 
 export function createGame(view, highScores) {
     const state = {
@@ -22,6 +30,8 @@ export function createGame(view, highScores) {
         nextEntityId: 0
     }
     let lastFrame = 0
+    let activePointerId = null
+    let touchStartPosition = null
 
     function startGame() {
         const INITIAL_SPAWN_DELAY_SECONDS = 1
@@ -43,6 +53,8 @@ export function createGame(view, highScores) {
         state.isNight = false
         state.gapOffsetX = 0
         state.pendingRecovery = null
+        activePointerId = null
+        touchStartPosition = null
 
         view.resetGame()
         view.hideOverlay()
@@ -115,9 +127,6 @@ export function createGame(view, highScores) {
     }
 
     function handleInput(direction, isSlashKey) {
-        const GAP_VISIBLE_MIN_X = 220
-        const GAP_VISIBLE_MAX_X = 680
-
         const nextCount = state.counts[direction] + 1
         const expectsSlash = nextCount % TALLY_SET_SIZE === 0
         if (isSlashKey !== expectsSlash) {
@@ -161,17 +170,68 @@ export function createGame(view, highScores) {
         }
     }
 
+    function handlePointerDown(event) {
+        if (!state.running || event.pointerType !== "touch") return
+
+        if (!event.isPrimary) {
+            activePointerId = null
+            touchStartPosition = null
+            return
+        }
+
+        activePointerId = event.pointerId
+        touchStartPosition = view.getInputPosition(event.clientX, event.clientY)
+    }
+
+    function handlePointerUp(event) {
+        if (event.pointerType !== "touch" || event.pointerId !== activePointerId) return
+
+        const startPosition = touchStartPosition
+        activePointerId = null
+        touchStartPosition = null
+        if (!startPosition || !state.running) return
+
+        const endPosition = view.getInputPosition(event.clientX, event.clientY)
+        const deltaX = (endPosition.x - startPosition.x) * endPosition.width
+        const deltaY = (endPosition.y - startPosition.y) * endPosition.height
+        const absoluteX = Math.abs(deltaX)
+        const absoluteY = Math.abs(deltaY)
+        if (Math.hypot(deltaX, deltaY) < MIN_SWIPE_DISTANCE) return
+
+        let isSlash
+        if (absoluteX <= absoluteY * SWIPE_AXIS_RATIO) {
+            isSlash = false
+        } else if (
+            absoluteX >= absoluteY * SWIPE_AXIS_RATIO &&
+            absoluteY >= absoluteX * SWIPE_AXIS_RATIO
+        ) {
+            isSlash = true
+        } else {
+            return
+        }
+
+        const direction = startPosition.x < 0.5 ? "ltr" : "rtl"
+        handleInput(direction, isSlash)
+    }
+
+    function handlePointerCancel(event) {
+        if (event.pointerId !== activePointerId) return
+
+        activePointerId = null
+        touchStartPosition = null
+    }
+
     function spawnEntity() {
         const DIRECTION_CHANCE = 0.5
         const DISTRACTION_CHANCE = 0.22
-        const DISTRACTION_WIDTH = 24
-        const CAR_WIDTH = 75
-        const DISTRACTION_SPEED = 95
-        const NORMAL_CAR_SPEED = 210
-        const RUSH_CAR_SPEED = 310
-        const SPEED_JITTER_PX_PER_SECOND = 25
-        const LTR_SPAWN_X = -90
-        const RTL_SPAWN_X = 920
+        const DISTRACTION_WIDTH = 0.026667
+        const CAR_WIDTH = 0.083333
+        const DISTRACTION_SPEED = 0.105556
+        const NORMAL_CAR_SPEED = 0.233333
+        const RUSH_CAR_SPEED = 0.344444
+        const SPEED_JITTER = 0.027778
+        const LTR_SPAWN_X = -0.1
+        const RTL_SPAWN_X = 1.0222
 
         const direction = Math.random() < DIRECTION_CHANCE ? "ltr" : "rtl"
         const isDistraction = Math.random() < DISTRACTION_CHANCE
@@ -181,7 +241,7 @@ export function createGame(view, highScores) {
         const baseSpeed = isDistraction
             ? DISTRACTION_SPEED
             : (state.isRushHour ? RUSH_CAR_SPEED : NORMAL_CAR_SPEED)
-        const speed = baseSpeed + (Math.random() * SPEED_JITTER_PX_PER_SECOND * 2 - SPEED_JITTER_PX_PER_SECOND)
+        const speed = baseSpeed + (Math.random() * SPEED_JITTER * 2 - SPEED_JITTER)
         const entity = {
             id: state.nextEntityId,
             direction,
@@ -199,15 +259,15 @@ export function createGame(view, highScores) {
 
     function triggerRandomEvent() {
         const EVENT_TYPES = Object.freeze(["wind", "rain", "rush", "daynight", "clear"])
-        const WIND_OFFSET_RANGE = 160
-        const WIND_MAX_OFFSET = 80
+        const WIND_OFFSET_RANGE = 0.177778
+        const WIND_MAX_OFFSET = 0.088889
 
         const eventType = EVENT_TYPES[Math.floor(Math.random() * EVENT_TYPES.length)]
         state.isRushHour = false
         view.beginWeatherEvent()
 
         if (eventType === "wind") {
-            state.gapOffsetX = Math.floor(Math.random() * WIND_OFFSET_RANGE) - WIND_MAX_OFFSET
+            state.gapOffsetX = Math.random() * WIND_OFFSET_RANGE - WIND_MAX_OFFSET
         } else if (eventType === "rush") {
             state.isRushHour = true
         } else if (eventType === "daynight") {
@@ -223,10 +283,6 @@ export function createGame(view, highScores) {
     const RUSH_MAX_SPAWN_GAP_SECONDS = 1.6
     const FIRST_RANDOM_EVENT_DELAY_SECONDS = 9
     const RANDOM_EVENT_DELAY_VARIANCE_SECONDS = 5
-    const LTR_MISS_X = 690
-    const RTL_MISS_X = 210
-    const LTR_OFFSCREEN_X = -150
-    const RTL_OFFSCREEN_X = 1000
 
     function gameLoop(now) {
 
@@ -281,6 +337,9 @@ export function createGame(view, highScores) {
     return {
         start: startGame,
         handleKeyDown,
+        handlePointerDown,
+        handlePointerUp,
+        handlePointerCancel,
         tradeTallySet
     }
 }

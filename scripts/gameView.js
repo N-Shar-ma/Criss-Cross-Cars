@@ -2,7 +2,7 @@ const TIME_DISPLAY_DECIMAL_PLACES = 1
 
 const COUNTED_ENTITY_OPACITY = "0.65"
 const TALLY_TILT_RANGE_DEGREES = 6
-const RAIN_BLUR_PX = 2.5
+const RAIN_BLUR = "0.28vw"
 const CLEAR_SKY_COLOR = "#a8d8ea"
 const NIGHT_SKY_COLOR = "#1b263b"
 const CLEAR_AMBIENT_TINT = "rgba(0,0,0,0)"
@@ -18,6 +18,7 @@ function getElement(id) {
 
 export function createGameView() {
     const elements = {
+        gameViewport: getElement("game-viewport"),
         entityLayer: getElement("entity-layer"),
         eventStatus: getElement("event-status"),
         foliageContainer: getElement("foliage-container"),
@@ -49,13 +50,23 @@ export function createGameView() {
             elements.tallyRtl.replaceChildren()
             elements.countLtr.textContent = "0"
             elements.countRtl.textContent = "0"
-            elements.foliageContainer.style.transform = "translateX(0px)"
+            elements.foliageContainer.style.transform = "translateX(0)"
             document.documentElement.style.setProperty("--blur-amount", "0px")
             document.documentElement.style.setProperty("--ambient-tint", "rgba(0,0,0,0)")
             document.documentElement.style.setProperty("--sky-color", CLEAR_SKY_COLOR)
             elements.eventStatus.textContent = "Weather: Clear Day"
             elements.startButton.hidden = false
             elements.recoverButton.hidden = true
+        },
+
+        getInputPosition(clientX, clientY) {
+            const bounds = elements.gameViewport.getBoundingClientRect()
+            return {
+                x: (clientX - bounds.left) / bounds.width,
+                y: (clientY - bounds.top) / bounds.height,
+                width: bounds.width,
+                height: bounds.height
+            }
         },
 
         updateTime(seconds) {
@@ -80,7 +91,8 @@ export function createGameView() {
             } else {
                 element.style.background = entity.color
             }
-            element.style.left = `${entity.x}px`
+            element.style.left = `${entity.x * 100}%`
+            element.style.width = `${entity.width * 100}%`
             elements.entityLayer.appendChild(element)
             entityElements.set(entity.id, element)
         },
@@ -89,7 +101,7 @@ export function createGameView() {
             const element = entityElements.get(entity.id)
             if (!element) return
 
-            element.style.left = `${entity.x}px`
+            element.style.left = `${entity.x * 100}%`
             if (entity.counted) {
                 element.style.opacity = COUNTED_ENTITY_OPACITY
             }
@@ -164,10 +176,10 @@ export function createGameView() {
 
         showWeatherEvent(eventType, { gapOffsetX, isNight }) {
             if (eventType === "wind") {
-                elements.foliageContainer.style.transform = `translateX(${gapOffsetX}px)`
+                elements.foliageContainer.style.transform = `translateX(${gapOffsetX * 100}%)`
                 elements.eventStatus.textContent = "Event: Gusty Wind (Gap Shifted!)"
             } else if (eventType === "rain") {
-                document.documentElement.style.setProperty("--blur-amount", `${RAIN_BLUR_PX}px`)
+                document.documentElement.style.setProperty("--blur-amount", RAIN_BLUR)
                 elements.eventStatus.textContent = "Event: Rain on Window"
             } else if (eventType === "rush") {
                 elements.eventStatus.textContent = "Event: Peak Traffic!"
