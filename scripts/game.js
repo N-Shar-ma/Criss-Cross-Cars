@@ -1,0 +1,286 @@
+import { saveHighScores } from "./highScores.js"
+
+const CAR_COLORS = Object.freeze(["#c0392b", "#2980b9", "#d4ac0d", "#ecf0f1", "#8e44ad", "#16a085"])
+const TIME_DISPLAY_DECIMAL_PLACES = 1
+const MILLISECONDS_PER_SECOND = 1000
+const TALLY_SET_SIZE = 5
+
+export function createGame(view, highScores) {
+    const state = {
+        running: false,
+        startTime: 0,
+        elapsed: 0,
+        entities: [],
+        counts: { ltr: 0, rtl: 0 },
+        spawnTimer: 0,
+        eventTimer: 0,
+        isRushHour: false,
+        isNight: false,
+        gapOffsetX: 0,
+        pendingRecovery: null,
+        recoveryTimeout: null,
+        nextEntityId: 0
+    }
+    let lastFrame = 0
+
+    function startGame() {
+        const INITIAL_SPAWN_DELAY_SECONDS = 1
+        const INITIAL_EVENT_DELAY_SECONDS = 8
+
+        if (state.recoveryTimeout !== null) {
+            clearTimeout(state.recoveryTimeout)
+            state.recoveryTimeout = null
+        }
+
+        state.running = true
+        state.startTime = performance.now()
+        state.elapsed = 0
+        state.entities = []
+        state.counts = { ltr: 0, rtl: 0 }
+        state.spawnTimer = INITIAL_SPAWN_DELAY_SECONDS
+        state.eventTimer = INITIAL_EVENT_DELAY_SECONDS
+        state.isRushHour = false
+        state.isNight = false
+        state.gapOffsetX = 0
+        state.pendingRecovery = null
+
+        view.resetGame()
+        view.hideOverlay()
+        lastFrame = performance.now()
+        requestAnimationFrame(gameLoop)
+    }
+
+    function endGame(reason, direction = null, forgivenEntity = null) {
+        state.running = false
+        highScores.bestTime = Math.max(highScores.bestTime, state.elapsed)
+        highScores.bestLtr = Math.max(highScores.bestLtr, state.counts.ltr)
+        highScores.bestRtl = Math.max(highScores.bestRtl, state.counts.rtl)
+        saveHighScores(highScores)
+        view.updateHighScores(highScores)
+
+        state.pendingRecovery = direction && state.counts[direction] >= TALLY_SET_SIZE
+            ? { direction, forgivenEntity }
+            : null
+        const recoveryText = state.pendingRecovery
+            ? `\n\nTrade ${TALLY_SET_SIZE} ${direction === "ltr" ? "Left → Right" : "Right → Left"} tallies to forgive this mistake and continue.`
+            : ""
+        const description = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(TIME_DISPLAY_DECIMAL_PLACES)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}${recoveryText}`
+        view.showGameOver(description, Boolean(state.pendingRecovery))
+    }
+
+    function tradeTallySet() {
+        const RECOVERY_COUNTDOWN_SECONDS = 3
+        const recovery = state.pendingRecovery
+        if (!recovery || state.running) return
+
+        const { direction, forgivenEntity } = recovery
+        state.counts[direction] -= TALLY_SET_SIZE
+        view.clearTallySet(direction)
+        view.updateCount(direction, state.counts[direction])
+
+        if (forgivenEntity) {
+            view.removeEntity(forgivenEntity.id)
+            state.entities = state.entities.filter(entity => entity !== forgivenEntity)
+        }
+        state.entities = state.entities.filter(entity => {
+            if (entity.type !== "car") return true
+
+            view.removeEntity(entity.id)
+            return false
+        })
+
+        state.pendingRecovery = null
+        view.prepareRecovery()
+        showRecoveryCountdown(RECOVERY_COUNTDOWN_SECONDS)
+    }
+
+    function showRecoveryCountdown(secondsRemaining) {
+        const RECOVERY_STEP_INTERVAL_MS = 1000
+        view.showRecoveryCountdown(secondsRemaining)
+        state.recoveryTimeout = setTimeout(() => {
+            state.recoveryTimeout = null
+            if (state.running) return
+
+            if (secondsRemaining > 1) {
+                showRecoveryCountdown(secondsRemaining - 1)
+                return
+            }
+
+            state.startTime = performance.now() - state.elapsed * MILLISECONDS_PER_SECOND
+            lastFrame = performance.now()
+            state.running = true
+            view.hideOverlay()
+            requestAnimationFrame(gameLoop)
+        }, RECOVERY_STEP_INTERVAL_MS)
+    }
+
+    function handleInput(direction, isSlashKey) {
+        const GAP_VISIBLE_MIN_X = 220
+        const GAP_VISIBLE_MAX_X = 680
+
+        const nextCount = state.counts[direction] + 1
+        const expectsSlash = nextCount % TALLY_SET_SIZE === 0
+        if (isSlashKey !== expectsSlash) {
+            const expectedStroke = expectsSlash
+                ? `Wrong stroke! Every ${TALLY_SET_SIZE}th car needs a SLASH (${direction === "ltr" ? "D" : "J"}).`
+                : `Wrong stroke! Use a vertical line (${direction === "ltr" ? "S" : "K"}) for cars 1–${TALLY_SET_SIZE - 1}.`
+            endGame(expectedStroke, direction)
+            return
+        }
+
+        const visibleMin = GAP_VISIBLE_MIN_X + state.gapOffsetX
+        const visibleMax = GAP_VISIBLE_MAX_X + state.gapOffsetX
+        const targetCar = state.entities.find(entity =>
+            entity.type === "car" &&
+            entity.direction === direction &&
+            !entity.counted &&
+            entity.x + entity.width > visibleMin &&
+            entity.x < visibleMax
+        )
+        if (!targetCar) {
+            const directionLabel = direction === "ltr" ? "Left → Right" : "Right → Left"
+            endGame(`You tallied a ${directionLabel} car when none was in the gap!`, direction)
+            return
+        }
+
+        targetCar.counted = true
+        state.counts[direction] = nextCount
+        view.updateEntity(targetCar)
+        view.updateCount(direction, nextCount)
+        view.renderTallyMark(direction, nextCount, TALLY_SET_SIZE)
+    }
+
+    function handleKeyDown(event) {
+        if (!state.running) return
+
+        const key = event.key.toLowerCase()
+        if (key === "s" || key === "d") {
+            handleInput("ltr", key === "d")
+        } else if (key === "j" || key === "k") {
+            handleInput("rtl", key === "j")
+        }
+    }
+
+    function spawnEntity() {
+        const DIRECTION_CHANCE = 0.5
+        const DISTRACTION_CHANCE = 0.22
+        const DISTRACTION_WIDTH = 24
+        const CAR_WIDTH = 75
+        const DISTRACTION_SPEED = 95
+        const NORMAL_CAR_SPEED = 210
+        const RUSH_CAR_SPEED = 310
+        const SPEED_JITTER_PX_PER_SECOND = 25
+        const LTR_SPAWN_X = -90
+        const RTL_SPAWN_X = 920
+
+        const direction = Math.random() < DIRECTION_CHANCE ? "ltr" : "rtl"
+        const isDistraction = Math.random() < DISTRACTION_CHANCE
+        const type = isDistraction ? "distraction" : "car"
+        const width = isDistraction ? DISTRACTION_WIDTH : CAR_WIDTH
+        const x = direction === "ltr" ? LTR_SPAWN_X : RTL_SPAWN_X
+        const baseSpeed = isDistraction
+            ? DISTRACTION_SPEED
+            : (state.isRushHour ? RUSH_CAR_SPEED : NORMAL_CAR_SPEED)
+        const speed = baseSpeed + (Math.random() * SPEED_JITTER_PX_PER_SECOND * 2 - SPEED_JITTER_PX_PER_SECOND)
+        const entity = {
+            id: state.nextEntityId,
+            direction,
+            type,
+            x,
+            width,
+            speed,
+            counted: false,
+            color: isDistraction ? null : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]
+        }
+        state.nextEntityId += 1
+        state.entities.push(entity)
+        view.createEntity(entity)
+    }
+
+    function triggerRandomEvent() {
+        const EVENT_TYPES = Object.freeze(["wind", "rain", "rush", "daynight", "clear"])
+        const WIND_OFFSET_RANGE = 160
+        const WIND_MAX_OFFSET = 80
+
+        const eventType = EVENT_TYPES[Math.floor(Math.random() * EVENT_TYPES.length)]
+        state.isRushHour = false
+        view.beginWeatherEvent()
+
+        if (eventType === "wind") {
+            state.gapOffsetX = Math.floor(Math.random() * WIND_OFFSET_RANGE) - WIND_MAX_OFFSET
+        } else if (eventType === "rush") {
+            state.isRushHour = true
+        } else if (eventType === "daynight") {
+            state.isNight = !state.isNight
+        }
+
+        view.showWeatherEvent(eventType, state)
+    }
+
+    const NORMAL_MIN_SPAWN_GAP_SECONDS = 1.4
+    const NORMAL_MAX_SPAWN_GAP_SECONDS = 2.6
+    const RUSH_MIN_SPAWN_GAP_SECONDS = 0.85
+    const RUSH_MAX_SPAWN_GAP_SECONDS = 1.6
+    const FIRST_RANDOM_EVENT_DELAY_SECONDS = 9
+    const RANDOM_EVENT_DELAY_VARIANCE_SECONDS = 5
+    const LTR_MISS_X = 690
+    const RTL_MISS_X = 210
+    const LTR_OFFSCREEN_X = -150
+    const RTL_OFFSCREEN_X = 1000
+
+    function gameLoop(now) {
+
+        if (!state.running) return
+
+        const deltaSeconds = (now - lastFrame) / MILLISECONDS_PER_SECOND
+        lastFrame = now
+        state.elapsed = (now - state.startTime) / MILLISECONDS_PER_SECOND
+        view.updateTime(state.elapsed)
+
+        state.spawnTimer -= deltaSeconds
+        if (state.spawnTimer <= 0) {
+            spawnEntity()
+            const minGap = state.isRushHour ? RUSH_MIN_SPAWN_GAP_SECONDS : NORMAL_MIN_SPAWN_GAP_SECONDS
+            const maxGap = state.isRushHour ? RUSH_MAX_SPAWN_GAP_SECONDS : NORMAL_MAX_SPAWN_GAP_SECONDS
+            state.spawnTimer = minGap + Math.random() * (maxGap - minGap)
+        }
+
+        state.eventTimer -= deltaSeconds
+        if (state.eventTimer <= 0) {
+            triggerRandomEvent()
+            state.eventTimer = FIRST_RANDOM_EVENT_DELAY_SECONDS + Math.random() * RANDOM_EVENT_DELAY_VARIANCE_SECONDS
+        }
+
+        const gapPastRight = LTR_MISS_X + state.gapOffsetX
+        const gapPastLeft = RTL_MISS_X + state.gapOffsetX
+        for (let index = state.entities.length - 1; index >= 0; index -= 1) {
+            const entity = state.entities[index]
+            entity.x += (entity.direction === "ltr" ? 1 : -1) * entity.speed * deltaSeconds
+            view.updateEntity(entity)
+
+            if (entity.type === "car" && !entity.counted) {
+                if (entity.direction === "ltr" && entity.x > gapPastRight) {
+                    endGame("You missed counting a Left → Right car!", entity.direction, entity)
+                    return
+                }
+                if (entity.direction === "rtl" && entity.x + entity.width < gapPastLeft) {
+                    endGame("You missed counting a Right → Left car!", entity.direction, entity)
+                    return
+                }
+            }
+
+            if (entity.x > RTL_OFFSCREEN_X || entity.x < LTR_OFFSCREEN_X) {
+                view.removeEntity(entity.id)
+                state.entities.splice(index, 1)
+            }
+        }
+
+        requestAnimationFrame(gameLoop)
+    }
+
+    return {
+        start: startGame,
+        handleKeyDown,
+        tradeTallySet
+    }
+}

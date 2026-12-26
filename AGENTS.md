@@ -25,6 +25,7 @@
 - Separate event-listener registration from initialization or rendering when it makes module behavior easier to follow.
 - Prefer small functions with clear responsibilities, named event handlers, and early returns for invalid or inapplicable actions.
 - Use frozen objects for shared sets of fixed options or identifiers when that matches existing patterns. Avoid scattering repeated string literals for the same concept.
+- Keep balance/tuning constants near the mechanics that use them when their scope is local for ease of tweaking; use a shared module only when several features genuinely need the same values.
 
 ## Game state and mechanics
 
