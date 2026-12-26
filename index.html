@@ -294,6 +294,7 @@
     cursor: pointer;
   }
   button:hover { background: #f0d484; }
+  #overlay-screen button + button { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -357,7 +358,7 @@
 
     <div class="notepad">
       <div class="notepad-header">
-        <span>RIGHT → LEFT [J = | , K = /]</span>
+        <span>RIGHT → LEFT [K = | , J = /]</span>
         <span>Count: <span id="count-rtl">0</span></span>
       </div>
       <div class="tally-grid" id="tally-rtl"></div>
@@ -371,10 +372,12 @@
     <p id="overlay-desc">
       Watch the road through the gap in the bushes.<br><br>
       <strong>Left → Right cars:</strong> Press <b>S</b> (1–4) and <b>D</b> (5th slash).<br>
-      <strong>Right → Left cars:</strong> Press <b>J</b> (1–4) and <b>K</b> (5th slash).<br><br>
+      <strong>Right → Left cars:</strong> Press <b>K</b> (1–4) and <b>J</b> (5th slash).<br><br>
+      If you make a mistake and that side has a set of 5, you can trade it to continue.<br><br>
       Ignore walkers/bikers. Don't miss a car or miscount!
     </p>
     <button id="start-btn">Start Counting</button>
+    <button id="recover-btn" hidden>Trade 5 tallies to continue</button>
   </div>
 </div>
 
@@ -390,7 +393,9 @@
     eventTimer: 0,
     isRushHour: false,
     isNight: false,
-    gapOffsetX: 0
+    gapOffsetX: 0,
+    pendingRecovery: null,
+    recoveryTimeout: null
   };
 
 
@@ -422,12 +427,19 @@
   const entityLayer = document.getElementById('entity-layer');
   const overlay = document.getElementById('overlay-screen');
   const startBtn = document.getElementById('start-btn');
+  const recoverBtn = document.getElementById('recover-btn');
 
 
   startBtn.addEventListener('click', startGame);
+  recoverBtn.addEventListener('click', tradeTallySet);
 
 
   function startGame() {
+    if (state.recoveryTimeout !== null) {
+      clearTimeout(state.recoveryTimeout);
+      state.recoveryTimeout = null;
+    }
+    startBtn.hidden = false;
     state.running = true;
     state.startTime = performance.now();
     state.elapsed = 0;
@@ -439,6 +451,8 @@
     state.isRushHour = false;
     state.isNight = false;
     state.gapOffsetX = 0;
+    state.pendingRecovery = null;
+    recoverBtn.hidden = true;
 
 
     // Reset visuals
@@ -453,8 +467,38 @@ document.getElementById('foliage-container').style.transform = 'translateX(0px)'
 overlay.style.display = 'none';lastFrame = performance.now();requestAnimationFrame(gameLoop);}
 
 
-function endGame(reason) {state.running = false;if (state.elapsed > highScores.bestTime) highScores.bestTime = state.elapsed;if (state.counts.ltr > highScores.bestLtr) highScores.bestLtr = state.counts.ltr;if (state.counts.rtl > highScores.bestRtl) highScores.bestRtl = state.counts.rtl;localStorage.setItem('windowWatcherScores', JSON.stringify(highScores));updateHighScoreUI();
-document.getElementById('overlay-title').textContent = 'Game Over!';document.getElementById('overlay-desc').textContent = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(1)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}`;startBtn.textContent = 'Try Again';overlay.style.display = 'flex';}
+function endGame(reason, dir = null, forgivenEntity = null) {state.running = false;if (state.elapsed > highScores.bestTime) highScores.bestTime = state.elapsed;if (state.counts.ltr > highScores.bestLtr) highScores.bestLtr = state.counts.ltr;if (state.counts.rtl > highScores.bestRtl) highScores.bestRtl = state.counts.rtl;localStorage.setItem('windowWatcherScores', JSON.stringify(highScores));updateHighScoreUI();
+state.pendingRecovery = dir && state.counts[dir] >= 5 ? { dir, forgivenEntity } : null;
+recoverBtn.hidden = !state.pendingRecovery;
+document.getElementById('overlay-title').textContent = 'Game Over!';document.getElementById('overlay-desc').textContent = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(1)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}${state.pendingRecovery ? `\n\nTrade 5 ${dir === 'ltr' ? 'Left → Right' : 'Right → Left'} tallies to forgive this mistake and continue.` : ''}`;startBtn.textContent = 'Try Again';startBtn.hidden = false;overlay.style.display = 'flex';}
+function tradeTallySet() {const recovery = state.pendingRecovery;if (!recovery || state.running) return;
+const { dir, forgivenEntity } = recovery;const tallyGrid = document.getElementById(`tally-${dir}`);
+state.counts[dir] -= 5;tallyGrid.firstElementChild.remove();document.getElementById(`count-${dir}`).textContent = state.counts[dir];
+if (forgivenEntity) {forgivenEntity.el.remove();state.entities = state.entities.filter(entity => entity !== forgivenEntity);}
+state.entities = state.entities.filter(entity => {
+  if (entity.type !== 'car') return true;
+  entity.el.remove();
+  return false;
+});
+state.pendingRecovery = null;recoverBtn.hidden = true;startBtn.hidden = true;
+document.getElementById('overlay-title').textContent = 'Get Ready!';
+overlay.style.display = 'flex';
+showRecoveryCountdown(3);}
+function showRecoveryCountdown(secondsRemaining) {
+document.getElementById('overlay-desc').textContent = `Counting resumes in ${secondsRemaining} second${secondsRemaining === 1 ? '' : 's'}.`;
+state.recoveryTimeout = setTimeout(() => {
+  state.recoveryTimeout = null;
+  if (state.running) return;
+  if (secondsRemaining > 1) {
+    showRecoveryCountdown(secondsRemaining - 1);
+    return;
+  }
+  state.startTime = performance.now() - state.elapsed * 1000;
+  lastFrame = performance.now();
+  state.running = true;
+  overlay.style.display = 'none';
+  requestAnimationFrame(gameLoop);
+}, 1000);}
 function updateHighScoreUI() {document.getElementById('best-time').textContent = highScores.bestTime.toFixed(1);document.getElementById('best-ltr').textContent = highScores.bestLtr;document.getElementById('best-rtl').textContent = highScores.bestRtl;}
 // Keyboard Tally Logic
 window.addEventListener('keydown', (e) => {
@@ -463,16 +507,16 @@ window.addEventListener('keydown', (e) => {
   if (key === 's' || key === 'd') {
     handleInput('ltr', key === 'd');
   } else if (key === 'j' || key === 'k') {
-    handleInput('rtl', key === 'k');
+    handleInput('rtl', key === 'j');
   }
 });
 function handleInput(dir, isSlashKey) {const nextCount = state.counts[dir] + 1;const expectsSlash = (nextCount % 5 === 0);
 // Check wrong stroke type
-if (isSlashKey !== expectsSlash) {endGame(expectsSlash ? `Wrong stroke! Every 5th car needs a SLASH (${dir === 'ltr' ? 'D' : 'K'}).` : `Wrong stroke! Use a vertical line (${dir === 'ltr' ? 'S' : 'J'}) for cars 1–4.`);return;}
+if (isSlashKey !== expectsSlash) {endGame(expectsSlash ? `Wrong stroke! Every 5th car needs a SLASH (${dir === 'ltr' ? 'D' : 'J'}).` : `Wrong stroke! Use a vertical line (${dir === 'ltr' ? 'S' : 'K'}) for cars 1–4.`, dir);return;}
 // Find oldest uncounted car in that direction that is visible/near the gap
 const visibleMin = 220 + state.gapOffsetX;const visibleMax = 680 + state.gapOffsetX;
 const targetCar = state.entities.find(ent =>ent.type === 'car' &&ent.dir === dir &&!ent.counted &&ent.x + ent.width > visibleMin &&ent.x < visibleMax);
-if (!targetCar) {endGame(`You tallied a ${dir === 'ltr' ? 'Left → Right' : 'Right → Left'} car when none was in the gap!`);return;}
+if (!targetCar) {endGame(`You tallied a ${dir === 'ltr' ? 'Left → Right' : 'Right → Left'} car when none was in the gap!`, dir);return;}
 targetCar.counted = true;targetCar.el.style.opacity = '0.65';state.counts[dir] = nextCount;document.getElementById(`count-${dir}`).textContent = nextCount;renderTallyMark(dir, nextCount);}
 function renderTallyMark(dir, count) {const grid = document.getElementById(`tally-${dir}`);const remainder = count % 5;
 if (remainder === 1) {const group = document.createElement('div');group.className = 'tally-group';grid.appendChild(group);}
@@ -500,7 +544,7 @@ state.eventTimer -= dt;if (state.eventTimer <= 0) {triggerRandomEvent();state.ev
 const gapPastRight = 690 + state.gapOffsetX;const gapPastLeft = 210 + state.gapOffsetX;
 for (let i = state.entities.length - 1; i >= 0; i--) {const ent = state.entities[i];ent.x += (ent.dir === 'ltr' ? 1 : -1) * ent.speed * dt;ent.el.style.left = `${ent.x}px`;
 // Missed car check once it passes the viewing gap
-if (ent.type === 'car' && !ent.counted) {if (ent.dir === 'ltr' && ent.x > gapPastRight) {endGame('You missed counting a Left → Right car!');return;}if (ent.dir === 'rtl' && (ent.x + ent.width) < gapPastLeft) {endGame('You missed counting a Right → Left car!');return;}}
+if (ent.type === 'car' && !ent.counted) {if (ent.dir === 'ltr' && ent.x > gapPastRight) {endGame('You missed counting a Left → Right car!', ent.dir, ent);return;}if (ent.dir === 'rtl' && (ent.x + ent.width) < gapPastLeft) {endGame('You missed counting a Right → Left car!', ent.dir, ent);return;}}
 // Cleanup off-screen entities
 if (ent.x > 1000 || ent.x < -150) {ent.el.remove();state.entities.splice(i, 1);}}
 requestAnimationFrame(gameLoop);}
