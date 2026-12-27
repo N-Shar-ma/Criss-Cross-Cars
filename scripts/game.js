@@ -5,7 +5,9 @@ const TIME_DISPLAY_DECIMAL_PLACES = 1
 const MILLISECONDS_PER_SECOND = 1000
 const TALLY_SET_SIZE = 5
 const MIN_SWIPE_DISTANCE = 36
+const MIN_DIAGONAL_SWIPE_DISTANCE = 24
 const SWIPE_AXIS_RATIO = 0.5
+const MIN_DIAGONAL_AXIS_RATIO = 0.33
 const SWIPE_FEEDBACK_SIZE_MULTIPLIER = 1.5
 const SWIPE_FEEDBACK_SIZE_RATIOS = Object.freeze({
     vertical: Object.freeze({ minimum: 0.18, maximum: 0.34 }),
@@ -201,19 +203,22 @@ export function createGame(view, highScores) {
         const deltaY = (endPosition.y - startPosition.y) * endPosition.height
         const absoluteX = Math.abs(deltaX)
         const absoluteY = Math.abs(deltaY)
-        if (Math.hypot(deltaX, deltaY) < MIN_SWIPE_DISTANCE) return
 
         let isSlash
         if (absoluteX <= absoluteY * SWIPE_AXIS_RATIO) {
             isSlash = false
         } else if (
-            absoluteX >= absoluteY * SWIPE_AXIS_RATIO &&
-            absoluteY >= absoluteX * SWIPE_AXIS_RATIO
+            absoluteY >= absoluteX * MIN_DIAGONAL_AXIS_RATIO &&
+            absoluteX >= absoluteY * SWIPE_AXIS_RATIO
         ) {
             isSlash = true
         } else {
             return
         }
+        const minimumSwipeDistance = isSlash
+            ? MIN_DIAGONAL_SWIPE_DISTANCE
+            : MIN_SWIPE_DISTANCE
+        if (Math.hypot(deltaX, deltaY) < minimumSwipeDistance) return
 
         const direction = startPosition.x < 0.5 ? "ltr" : "rtl"
         const feedbackType = isSlash ? "diagonal" : "vertical"
@@ -247,6 +252,7 @@ export function createGame(view, highScores) {
         const DISTRACTION_CHANCE = 0.22
         const DISTRACTION_WIDTH = 0.026667
         const CAR_WIDTH = 0.083333
+        const FAR_CAR_SIZE_RATIO = 0.92
         const DISTRACTION_SPEED = 0.105556
         const NORMAL_CAR_SPEED = 0.233333
         const RUSH_CAR_SPEED = 0.344444
@@ -257,7 +263,9 @@ export function createGame(view, highScores) {
         const direction = Math.random() < DIRECTION_CHANCE ? "ltr" : "rtl"
         const isDistraction = Math.random() < DISTRACTION_CHANCE
         const type = isDistraction ? "distraction" : "car"
-        const width = isDistraction ? DISTRACTION_WIDTH : CAR_WIDTH
+        const width = isDistraction
+            ? DISTRACTION_WIDTH
+            : CAR_WIDTH * (direction === "rtl" ? FAR_CAR_SIZE_RATIO : 1)
         const x = direction === "ltr" ? LTR_SPAWN_X : RTL_SPAWN_X
         const baseSpeed = isDistraction
             ? DISTRACTION_SPEED

@@ -38,6 +38,8 @@
 - For mechanics with multiple prerequisites, evaluate the complete condition so prerequisites can be satisfied in different orders.
 - Keep delayed presentation separate from state changes. Guard asynchronous callbacks so outdated timers or transitions cannot overwrite newer state.
 - Keep gameplay coordinates and collision thresholds normalized to the host viewport so embedded landscape sizes stay in sync with rendering.
+- Keep entity dimensions used by gameplay checks in sync with their rendered dimensions, especially when scaling entities by lane or type.
+- Separate traffic on the same lane into non-overlapping depth tracks when their paths should not intersect.
 
 ## HTML and DOM
 
@@ -57,6 +59,8 @@
 - Keep component and state selectors consistent. Avoid repeating values that should use a shared token.
 - Use `:focus-visible` styles for keyboard interaction and honor `prefers-reduced-motion` for animations and transitions.
 - Make layouts responsive with CSS to fill the host/embed viewport; avoid fixed canvas sizing or trying to force device orientation.
+- Anchor moving entities to their owning playfield and express their placement relative to it; use explicit stacking order for overlapping depth planes.
+- Preserve asset aspect ratios when conveying perspective; scale uniformly rather than independently compressing width or height.
 - Check that hidden, disabled, selected, and error states remain visually and functionally distinct.
 
 ## Persistence

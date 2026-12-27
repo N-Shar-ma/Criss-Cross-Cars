@@ -47,13 +47,15 @@ body {
 
 /* Two-lane road */
 .road {
+    --road-border-top-width: 1cqh;
+    --road-border-bottom-width: 1.33cqh;
     position: absolute;
     bottom: 21.67%;
     width: 100%;
     height: 21.67%;
     background: #4a4e54;
-    border-top: 1cqh solid #7d8287;
-    border-bottom: 1.33cqh solid #35383d;
+    border-top: var(--road-border-top-width) solid #7d8287;
+    border-bottom: var(--road-border-bottom-width) solid #35383d;
     z-index: 20;
 }
 
@@ -74,7 +76,10 @@ body {
 /* Cars and distractions */
 #entity-layer {
     position: absolute;
-    inset: 0;
+    top: calc(0px - var(--road-border-top-width));
+    right: 0;
+    bottom: calc(0px - var(--road-border-bottom-width));
+    left: 0;
     z-index: 30;
     pointer-events: none;
 }
@@ -92,13 +97,39 @@ body {
 
 /* Far lane moves right to left; near lane moves left to right. */
 .lane-rtl {
-    top: 57.5%;
-    height: 5.67%;
+    top: 8.9%;
+    transform: translateY(-50%);
+    z-index: 0;
 }
 
 .lane-ltr {
-    top: 66.67%;
-    height: 6.67%;
+    top: 49.26%;
+    transform: translateY(-50%);
+    z-index: 1;
+}
+
+.car.lane-rtl {
+    height: 28.32%;
+}
+
+.car.lane-ltr {
+    height: 30.78%;
+}
+
+.car::before {
+    content: "";
+    position: absolute;
+    bottom: -3%;
+    left: 12%;
+    width: 76%;
+    height: 24%;
+    background: linear-gradient(
+        90deg,
+        #202124 0 22%,
+        transparent 22% 78%,
+        #202124 78%
+    );
+    border-radius: clamp(1px, 0.33cqw, 3px);
 }
 
 .car::after {
@@ -112,10 +143,18 @@ body {
 }
 
 .distraction {
-    height: 4.67%;
+    height: 21.55%;
     border-radius: 50%;
     background: #e67e22;
     font-size: clamp(7px, 1.83cqh, 11px);
+}
+
+.lane-rtl.distraction {
+    top: 36%;
+}
+
+.lane-ltr.distraction {
+    top: 78%;
 }
 
 /* Foreground foliage frames the viewing gap. */
