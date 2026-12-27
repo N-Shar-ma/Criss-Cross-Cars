@@ -3,6 +3,8 @@ import { saveHighScores } from "./highScores.js"
 const CAR_COLORS = Object.freeze(["#c0392b", "#2980b9", "#d4ac0d", "#ecf0f1", "#8e44ad", "#16a085"])
 const TIME_DISPLAY_DECIMAL_PLACES = 1
 const MILLISECONDS_PER_SECOND = 1000
+const RESUME_COUNTDOWN_SECONDS = 3
+const RESUME_COUNTDOWN_STEP_MS = 1000
 const TALLY_SET_SIZE = 5
 const MIN_SWIPE_DISTANCE = 36
 const MIN_DIAGONAL_SWIPE_DISTANCE = 24
@@ -33,7 +35,11 @@ export function createGame(view, highScores) {
         isNight: false,
         gapOffsetX: 0,
         pendingRecovery: null,
-        recoveryTimeout: null,
+        isPaused: false,
+        resumeCountdownRemainingMs: null,
+        resumeCountdownStartedAt: null,
+        resumeCountdownTimeout: null,
+        resumeCountdownPausedForVisibility: false,
         nextEntityId: 0
     }
     let lastFrame = 0
@@ -44,12 +50,16 @@ export function createGame(view, highScores) {
         const INITIAL_SPAWN_DELAY_SECONDS = 1
         const INITIAL_EVENT_DELAY_SECONDS = 8
 
-        if (state.recoveryTimeout !== null) {
-            clearTimeout(state.recoveryTimeout)
-            state.recoveryTimeout = null
+        if (state.isPaused) {
+            state.isPaused = false
+            startResumeCountdown()
+            return
         }
 
+        clearResumeCountdown()
+
         state.running = true
+        state.isPaused = false
         state.startTime = performance.now()
         state.elapsed = 0
         state.entities = []
@@ -71,6 +81,8 @@ export function createGame(view, highScores) {
 
     function endGame(reason, direction = null, forgivenEntity = null) {
         state.running = false
+        state.isPaused = false
+        clearResumeCountdown()
         highScores.bestTime = Math.max(highScores.bestTime, state.elapsed)
         highScores.bestLtr = Math.max(highScores.bestLtr, state.counts.ltr)
         highScores.bestRtl = Math.max(highScores.bestRtl, state.counts.rtl)
@@ -88,7 +100,6 @@ export function createGame(view, highScores) {
     }
 
     function tradeTallySet() {
-        const RECOVERY_COUNTDOWN_SECONDS = 3
         const recovery = state.pendingRecovery
         if (!recovery || state.running) return
 
@@ -110,27 +121,105 @@ export function createGame(view, highScores) {
 
         state.pendingRecovery = null
         view.prepareRecovery()
-        showRecoveryCountdown(RECOVERY_COUNTDOWN_SECONDS)
+        startResumeCountdown()
     }
 
-    function showRecoveryCountdown(secondsRemaining) {
-        const RECOVERY_STEP_INTERVAL_MS = 1000
-        view.showRecoveryCountdown(secondsRemaining)
-        state.recoveryTimeout = setTimeout(() => {
-            state.recoveryTimeout = null
-            if (state.running) return
+    function clearResumeCountdown() {
+        if (state.resumeCountdownTimeout !== null) {
+            clearTimeout(state.resumeCountdownTimeout)
+            state.resumeCountdownTimeout = null
+        }
+        state.resumeCountdownRemainingMs = null
+        state.resumeCountdownStartedAt = null
+        state.resumeCountdownPausedForVisibility = false
+    }
 
-            if (secondsRemaining > 1) {
-                showRecoveryCountdown(secondsRemaining - 1)
+    function finishResumeCountdown() {
+        clearResumeCountdown()
+        state.startTime = performance.now() - state.elapsed * MILLISECONDS_PER_SECOND
+        lastFrame = performance.now()
+        state.running = true
+        state.isPaused = false
+        view.showPauseButton()
+        view.hideOverlay()
+        requestAnimationFrame(gameLoop)
+    }
+
+    function scheduleResumeCountdown() {
+        if (
+            state.resumeCountdownRemainingMs === null ||
+            state.resumeCountdownTimeout !== null
+        ) return
+        if (document.hidden) {
+            state.resumeCountdownPausedForVisibility = true
+            return
+        }
+
+        const remainingMs = state.resumeCountdownRemainingMs
+        state.resumeCountdownStartedAt = performance.now()
+        view.showRecoveryCountdown(Math.ceil(remainingMs / MILLISECONDS_PER_SECOND))
+        state.resumeCountdownTimeout = setTimeout(() => {
+            state.resumeCountdownTimeout = null
+            state.resumeCountdownRemainingMs = Math.max(
+                0,
+                remainingMs - (performance.now() - state.resumeCountdownStartedAt)
+            )
+            state.resumeCountdownStartedAt = null
+            if (document.hidden) {
+                state.resumeCountdownPausedForVisibility = true
                 return
             }
+            if (state.resumeCountdownRemainingMs === 0) {
+                finishResumeCountdown()
+                return
+            }
+            scheduleResumeCountdown()
+        }, Math.min(remainingMs, RESUME_COUNTDOWN_STEP_MS))
+    }
 
-            state.startTime = performance.now() - state.elapsed * MILLISECONDS_PER_SECOND
-            lastFrame = performance.now()
-            state.running = true
-            view.hideOverlay()
-            requestAnimationFrame(gameLoop)
-        }, RECOVERY_STEP_INTERVAL_MS)
+    function startResumeCountdown(secondsRemaining = RESUME_COUNTDOWN_SECONDS) {
+        state.resumeCountdownRemainingMs = secondsRemaining * MILLISECONDS_PER_SECOND
+        state.resumeCountdownPausedForVisibility = false
+        scheduleResumeCountdown()
+    }
+
+    function pauseGame() {
+        if (!state.running) return
+
+        state.elapsed = (performance.now() - state.startTime) / MILLISECONDS_PER_SECOND
+        state.running = false
+        state.isPaused = true
+        view.showPaused()
+    }
+
+    function handleVisibilityChange(isHidden) {
+        if (isHidden) {
+            if (state.running) {
+                pauseGame()
+                return
+            }
+            if (state.resumeCountdownTimeout !== null) {
+                clearTimeout(state.resumeCountdownTimeout)
+                state.resumeCountdownTimeout = null
+                state.resumeCountdownRemainingMs = Math.max(
+                    0,
+                    state.resumeCountdownRemainingMs -
+                        (performance.now() - state.resumeCountdownStartedAt)
+                )
+                state.resumeCountdownStartedAt = null
+                state.resumeCountdownPausedForVisibility = true
+            }
+            return
+        }
+
+        if (state.resumeCountdownPausedForVisibility) {
+            if (state.resumeCountdownRemainingMs === 0) {
+                finishResumeCountdown()
+                return
+            }
+            state.resumeCountdownPausedForVisibility = false
+            scheduleResumeCountdown()
+        }
     }
 
     function handleInput(direction, isSlashKey) {
@@ -170,7 +259,9 @@ export function createGame(view, highScores) {
         if (!state.running) return
 
         const key = event.key.toLowerCase()
-        if (key === "s" || key === "d") {
+        if (key === "p") {
+            pauseGame()
+        } else if (key === "s" || key === "d") {
             handleInput("ltr", key === "d")
         } else if (key === "j" || key === "k") {
             handleInput("rtl", key === "j")
@@ -365,6 +456,8 @@ export function createGame(view, highScores) {
 
     return {
         start: startGame,
+        pause: pauseGame,
+        handleVisibilityChange,
         handleKeyDown,
         handlePointerDown,
         handlePointerUp,

@@ -13,13 +13,20 @@ export function loadHighScores() {
             const parsedScores = JSON.parse(savedScores)
             if (
                 !parsedScores ||
+                typeof parsedScores !== "object" ||
+                Array.isArray(parsedScores) ||
                 !Number.isFinite(parsedScores.bestTime) ||
-                !Number.isFinite(parsedScores.bestLtr) ||
-                !Number.isFinite(parsedScores.bestRtl)
+                parsedScores.bestTime < 0 ||
+                !Number.isSafeInteger(parsedScores.bestLtr) ||
+                parsedScores.bestLtr < 0 ||
+                !Number.isSafeInteger(parsedScores.bestRtl) ||
+                parsedScores.bestRtl < 0
             ) {
                 throw new Error("Saved high scores have an invalid format")
             }
-            Object.assign(highScores, parsedScores)
+            highScores.bestTime = parsedScores.bestTime
+            highScores.bestLtr = parsedScores.bestLtr
+            highScores.bestRtl = parsedScores.bestRtl
         }
     } catch (error) {
         console.error("Unable to load saved high scores:", error)
@@ -29,5 +36,9 @@ export function loadHighScores() {
 }
 
 export function saveHighScores(highScores) {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(highScores))
+    try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(highScores))
+    } catch (error) {
+        console.error("Unable to save high scores:", error)
+    }
 }

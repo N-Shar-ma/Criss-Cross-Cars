@@ -32,6 +32,7 @@ export function createGameView() {
         overlayTitle: getElement("overlay-title"),
         overlayDescription: getElement("overlay-desc"),
         startButton: getElement("start-btn"),
+        pauseButton: getElement("pause-btn"),
         recoverButton: getElement("recover-btn"),
         timeDisplay: getElement("time-display"),
         bestTime: getElement("best-time"),
@@ -49,8 +50,18 @@ export function createGameView() {
         return direction === "ltr" ? elements.tallyLtr : elements.tallyRtl
     }
 
+    function clearSwipeFeedback() {
+        if (swipeFeedbackTimeout !== null) {
+            clearTimeout(swipeFeedbackTimeout)
+            swipeFeedbackTimeout = null
+        }
+        elements.swipeFeedback.classList.remove("is-visible")
+        elements.swipeFeedback.hidden = true
+    }
+
     return {
         resetGame() {
+            clearSwipeFeedback()
             entityElements.clear()
             elements.entityLayer.replaceChildren()
             elements.tallyLtr.replaceChildren()
@@ -63,6 +74,7 @@ export function createGameView() {
             document.documentElement.style.setProperty("--sky-color", CLEAR_SKY_COLOR)
             elements.eventStatus.textContent = "Weather: Clear Day"
             elements.startButton.hidden = false
+            elements.pauseButton.hidden = false
             elements.recoverButton.hidden = true
         },
 
@@ -192,8 +204,9 @@ export function createGameView() {
         showGameOver(description, recoveryAvailable) {
             elements.overlayTitle.textContent = "Game Over!"
             elements.overlayDescription.textContent = description
+            elements.pauseButton.hidden = true
             elements.recoverButton.hidden = !recoveryAvailable
-            elements.startButton.textContent = "Try Again"
+            elements.startButton.textContent = "Start Again"
             elements.startButton.hidden = false
             elements.overlay.style.display = "flex"
         },
@@ -202,12 +215,30 @@ export function createGameView() {
             const suffix = secondsRemaining === 1 ? "" : "s"
             elements.overlayTitle.textContent = "Get Ready!"
             elements.overlayDescription.textContent = `Counting resumes in ${secondsRemaining} second${suffix}.`
+            elements.startButton.hidden = true
+            elements.recoverButton.hidden = true
+            elements.pauseButton.hidden = true
             elements.overlay.style.display = "flex"
+        },
+
+        showPaused() {
+            elements.overlayTitle.textContent = "Paused"
+            elements.overlayDescription.textContent = "The game is paused. Resume when you’re ready."
+            elements.startButton.textContent = "Resume"
+            elements.startButton.hidden = false
+            elements.recoverButton.hidden = true
+            elements.pauseButton.hidden = true
+            elements.overlay.style.display = "flex"
+        },
+
+        showPauseButton() {
+            elements.pauseButton.hidden = false
         },
 
         prepareRecovery() {
             elements.recoverButton.hidden = true
             elements.startButton.hidden = true
+            elements.pauseButton.hidden = true
             elements.overlayTitle.textContent = "Get Ready!"
             elements.overlay.style.display = "flex"
         },

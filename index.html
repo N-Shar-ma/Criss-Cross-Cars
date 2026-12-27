@@ -11,7 +11,7 @@
     <main id="game-viewport">
         <section id="hud" aria-label="Game status">
             <div class="badge">Time: <span id="time-display">0.0</span>s | Best: <span id="best-time">0.0</span>s</div>
-            <div class="badge" id="event-status" aria-live="polite">Weather: Clear Day</div>
+            <button id="pause-btn" type="button" aria-label="Pause game (P)" hidden>Pause (P)</button>
             <div class="badge">Best Counts — L→R: <span id="best-ltr">0</span> | R→L: <span id="best-rtl">0</span></div>
         </section>
 
@@ -46,6 +46,8 @@
                 </div>
                 <div class="tally-grid" id="tally-ltr" aria-label="Left-to-right tally marks"></div>
             </div>
+
+            <div class="badge" id="event-status" aria-live="polite">Weather: Clear Day</div>
 
             <div class="notepad">
                 <div class="notepad-header">

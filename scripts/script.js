@@ -13,7 +13,11 @@ if (!gameViewport) {
 
 view.updateHighScores(highScores)
 document.getElementById("start-btn").addEventListener("click", game.start)
+document.getElementById("pause-btn").addEventListener("click", game.pause)
 document.getElementById("recover-btn").addEventListener("click", game.tradeTallySet)
+document.addEventListener("visibilitychange", () => {
+    game.handleVisibilityChange(document.hidden)
+})
 window.addEventListener("keydown", game.handleKeyDown)
 gameViewport.addEventListener("pointerdown", game.handlePointerDown)
 gameViewport.addEventListener("pointerup", game.handlePointerUp)
