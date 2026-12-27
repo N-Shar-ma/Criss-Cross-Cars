@@ -25,6 +25,7 @@
 - Separate event-listener registration from initialization or rendering when it makes module behavior easier to follow.
 - Prefer small functions with clear responsibilities, named event handlers, and early returns for invalid or inapplicable actions.
 - Use frozen objects for shared sets of fixed options or identifiers when that matches existing patterns. Avoid scattering repeated string literals for the same concept.
+- Name any magic numbers or quantities with constants instead of leaving them inline and hard to parse.
 - Keep balance/tuning constants near the mechanics that use them when their scope is local for ease of tweaking; use a shared module only when several features genuinely need the same values.
 
 ## Game state and mechanics
@@ -36,6 +37,7 @@
 - Make repeatable checks and actions safe to invoke more than once where appropriate.
 - For mechanics with multiple prerequisites, evaluate the complete condition so prerequisites can be satisfied in different orders.
 - Keep delayed presentation separate from state changes. Guard asynchronous callbacks so outdated timers or transitions cannot overwrite newer state.
+- Keep gameplay coordinates and collision thresholds normalized to the host viewport so embedded landscape sizes stay in sync with rendering.
 
 ## HTML and DOM
 
@@ -54,7 +56,7 @@
 - Organize styles into readable sections by component or feature. Use one declaration per line and follow existing selector and modifier patterns.
 - Keep component and state selectors consistent. Avoid repeating values that should use a shared token.
 - Use `:focus-visible` styles for keyboard interaction and honor `prefers-reduced-motion` for animations and transitions.
-- Make layouts responsive with CSS; keep sizing and breakpoints out of JavaScript.
+- Make layouts responsive with CSS to fill the host/embed viewport; avoid fixed canvas sizing or trying to force device orientation.
 - Check that hidden, disabled, selected, and error states remain visually and functionally distinct.
 
 ## Persistence

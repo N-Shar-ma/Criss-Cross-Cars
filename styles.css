@@ -314,6 +314,45 @@ body {
     border-radius: clamp(2px, 0.44cqw, 4px);
 }
 
+#swipe-feedback {
+    position: absolute;
+    z-index: 110;
+    left: 50%;
+    top: 50%;
+    width: clamp(10px, 1.8cqw, 20px);
+    height: var(--swipe-feedback-size, 18cqh);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 0 1.6cqw rgba(255, 255, 255, 0.85);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+}
+
+#swipe-feedback[data-swipe-type="diagonal"] {
+    width: var(--swipe-feedback-size, 12cqw);
+    height: clamp(10px, 1.8cqw, 20px);
+    transform: translate(-50%, -50%) rotate(-28deg);
+}
+
+#swipe-feedback.is-visible {
+    animation: swipe-feedback-fade 420ms ease-out forwards;
+}
+
+@keyframes swipe-feedback-fade {
+    0% {
+        opacity: 0;
+    }
+
+    48% {
+        opacity: 0.78;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
 #overlay-screen {
     position: absolute;
     inset: 0;
@@ -374,5 +413,9 @@ button:focus-visible {
     *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
+    }
+
+    #swipe-feedback.is-visible {
+        animation-duration: 420ms !important;
     }
 }

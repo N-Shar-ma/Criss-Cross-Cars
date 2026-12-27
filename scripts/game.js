@@ -6,6 +6,11 @@ const MILLISECONDS_PER_SECOND = 1000
 const TALLY_SET_SIZE = 5
 const MIN_SWIPE_DISTANCE = 36
 const SWIPE_AXIS_RATIO = 0.5
+const SWIPE_FEEDBACK_SIZE_MULTIPLIER = 1.5
+const SWIPE_FEEDBACK_SIZE_RATIOS = Object.freeze({
+    vertical: Object.freeze({ minimum: 0.18, maximum: 0.34 }),
+    diagonal: Object.freeze({ minimum: 0.12, maximum: 0.28 })
+})
 const GAP_VISIBLE_MIN_X = 0.244444
 const GAP_VISIBLE_MAX_X = 0.755556
 const LTR_MISS_X = 0.766667
@@ -74,7 +79,7 @@ export function createGame(view, highScores) {
             ? { direction, forgivenEntity }
             : null
         const recoveryText = state.pendingRecovery
-            ? `\n\nTrade ${TALLY_SET_SIZE} ${direction === "ltr" ? "Left → Right" : "Right → Left"} tallies to forgive this mistake and continue.`
+            ? `\n\nTrade ${TALLY_SET_SIZE} ${direction === "ltr" ? "Left → Right" : "Right → Left"} tallies to continue.`
             : ""
         const description = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(TIME_DISPLAY_DECIMAL_PLACES)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}${recoveryText}`
         view.showGameOver(description, Boolean(state.pendingRecovery))
@@ -211,6 +216,22 @@ export function createGame(view, highScores) {
         }
 
         const direction = startPosition.x < 0.5 ? "ltr" : "rtl"
+        const feedbackType = isSlash ? "diagonal" : "vertical"
+        const feedbackSizeRatios = SWIPE_FEEDBACK_SIZE_RATIOS[feedbackType]
+        const swipeSize = isSlash ? Math.hypot(absoluteX, absoluteY) : absoluteY
+        const viewportSize = isSlash ? startPosition.width : startPosition.height
+        const feedbackSize = Math.min(
+            Math.max(
+                swipeSize * SWIPE_FEEDBACK_SIZE_MULTIPLIER,
+                viewportSize * feedbackSizeRatios.minimum
+            ),
+            viewportSize * feedbackSizeRatios.maximum
+        )
+        const feedbackPosition = {
+            x: (startPosition.x + endPosition.x) / 2,
+            y: (startPosition.y + endPosition.y) / 2
+        }
+        view.showSwipeFeedback(feedbackType, feedbackSize, feedbackPosition)
         handleInput(direction, isSlash)
     }
 

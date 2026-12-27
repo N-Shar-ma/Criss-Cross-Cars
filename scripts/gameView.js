@@ -2,6 +2,11 @@ const TIME_DISPLAY_DECIMAL_PLACES = 1
 
 const COUNTED_ENTITY_OPACITY = "0.65"
 const TALLY_TILT_RANGE_DEGREES = 6
+const SWIPE_FEEDBACK_DURATION_MS = 420
+const SWIPE_FEEDBACK_THICKNESS_RATIO = 0.018
+const MIN_SWIPE_FEEDBACK_THICKNESS_PX = 10
+const MAX_SWIPE_FEEDBACK_THICKNESS_PX = 20
+const SWIPE_FEEDBACK_DIAGONAL_ANGLE_DEGREES = 28
 const RAIN_BLUR = "0.28vw"
 const CLEAR_SKY_COLOR = "#a8d8ea"
 const NIGHT_SKY_COLOR = "#1b263b"
@@ -19,6 +24,7 @@ function getElement(id) {
 export function createGameView() {
     const elements = {
         gameViewport: getElement("game-viewport"),
+        swipeFeedback: getElement("swipe-feedback"),
         entityLayer: getElement("entity-layer"),
         eventStatus: getElement("event-status"),
         foliageContainer: getElement("foliage-container"),
@@ -37,6 +43,7 @@ export function createGameView() {
         tallyRtl: getElement("tally-rtl")
     }
     const entityElements = new Map()
+    let swipeFeedbackTimeout = null
 
     function getTallyGrid(direction) {
         return direction === "ltr" ? elements.tallyLtr : elements.tallyRtl
@@ -67,6 +74,41 @@ export function createGameView() {
                 width: bounds.width,
                 height: bounds.height
             }
+        },
+
+        showSwipeFeedback(type, size, position) {
+            const bounds = elements.gameViewport.getBoundingClientRect()
+            const thickness = Math.min(
+                Math.max(bounds.width * SWIPE_FEEDBACK_THICKNESS_RATIO, MIN_SWIPE_FEEDBACK_THICKNESS_PX),
+                MAX_SWIPE_FEEDBACK_THICKNESS_PX
+            )
+            const diagonalAngle = Math.PI * SWIPE_FEEDBACK_DIAGONAL_ANGLE_DEGREES / 180
+            const halfWidth = type === "diagonal"
+                ? (size * Math.cos(diagonalAngle) + thickness * Math.sin(diagonalAngle)) / 2
+                : thickness / 2
+            const halfHeight = type === "diagonal"
+                ? (size * Math.sin(diagonalAngle) + thickness * Math.cos(diagonalAngle)) / 2
+                : size / 2
+            const centerX = Math.min(Math.max(position.x * bounds.width, halfWidth), bounds.width - halfWidth)
+            const centerY = Math.min(Math.max(position.y * bounds.height, halfHeight), bounds.height - halfHeight)
+
+            elements.swipeFeedback.dataset.swipeType = type
+            elements.swipeFeedback.style.left = `${centerX}px`
+            elements.swipeFeedback.style.top = `${centerY}px`
+            elements.swipeFeedback.style.setProperty("--swipe-feedback-size", `${size}px`)
+            elements.swipeFeedback.hidden = false
+            elements.swipeFeedback.classList.remove("is-visible")
+            void elements.swipeFeedback.offsetWidth
+            elements.swipeFeedback.classList.add("is-visible")
+
+            if (swipeFeedbackTimeout !== null) {
+                clearTimeout(swipeFeedbackTimeout)
+            }
+            swipeFeedbackTimeout = setTimeout(() => {
+                elements.swipeFeedback.classList.remove("is-visible")
+                elements.swipeFeedback.hidden = true
+                swipeFeedbackTimeout = null
+            }, SWIPE_FEEDBACK_DURATION_MS)
         },
 
         updateTime(seconds) {
