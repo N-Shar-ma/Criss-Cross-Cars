@@ -1,3 +1,5 @@
+import { GAME_MODES } from "./gameModes.js"
+
 const TIME_DISPLAY_DECIMAL_PLACES = 1
 
 const COUNTED_ENTITY_OPACITY = "0.65"
@@ -12,6 +14,16 @@ const CLEAR_SKY_COLOR = "#a8d8ea"
 const NIGHT_SKY_COLOR = "#1b263b"
 const CLEAR_AMBIENT_TINT = "rgba(0,0,0,0)"
 const NIGHT_AMBIENT_TINT = "rgba(10, 15, 35, 0.35)"
+const NOTEPAD_HINTS = Object.freeze({
+    [GAME_MODES.CLASSIC]: Object.freeze({
+        ltr: "LEFT → RIGHT [S / D]",
+        rtl: "RIGHT → LEFT [K / J]"
+    }),
+    [GAME_MODES.ZEN]: Object.freeze({
+        ltr: "LEFT → RIGHT [S]",
+        rtl: "RIGHT → LEFT [K]"
+    })
+})
 
 function getElement(id) {
     const element = document.getElementById(id)
@@ -32,12 +44,15 @@ export function createGameView() {
         overlayTitle: getElement("overlay-title"),
         overlayDescription: getElement("overlay-desc"),
         startButton: getElement("start-btn"),
+        startZenButton: getElement("start-zen-btn"),
         pauseButton: getElement("pause-btn"),
         recoverButton: getElement("recover-btn"),
         timeDisplay: getElement("time-display"),
         bestTime: getElement("best-time"),
         bestLtr: getElement("best-ltr"),
         bestRtl: getElement("best-rtl"),
+        hintLtr: getElement("hint-ltr"),
+        hintRtl: getElement("hint-rtl"),
         countLtr: getElement("count-ltr"),
         countRtl: getElement("count-rtl"),
         tallyLtr: getElement("tally-ltr"),
@@ -50,6 +65,12 @@ export function createGameView() {
         return direction === "ltr" ? elements.tallyLtr : elements.tallyRtl
     }
 
+    function updateModeHints(mode) {
+        const hints = NOTEPAD_HINTS[mode] ?? NOTEPAD_HINTS[GAME_MODES.CLASSIC]
+        elements.hintLtr.textContent = hints.ltr
+        elements.hintRtl.textContent = hints.rtl
+    }
+
     function clearSwipeFeedback() {
         if (swipeFeedbackTimeout !== null) {
             clearTimeout(swipeFeedbackTimeout)
@@ -60,7 +81,7 @@ export function createGameView() {
     }
 
     return {
-        resetGame() {
+        resetGame(mode = GAME_MODES.CLASSIC) {
             clearSwipeFeedback()
             entityElements.clear()
             elements.entityLayer.replaceChildren()
@@ -68,12 +89,14 @@ export function createGameView() {
             elements.tallyRtl.replaceChildren()
             elements.countLtr.textContent = "0"
             elements.countRtl.textContent = "0"
+            updateModeHints(mode)
             elements.foliageContainer.style.transform = "translateX(0)"
             document.documentElement.style.setProperty("--blur-amount", "0px")
             document.documentElement.style.setProperty("--ambient-tint", "rgba(0,0,0,0)")
             document.documentElement.style.setProperty("--sky-color", CLEAR_SKY_COLOR)
             elements.eventStatus.textContent = "Weather: Clear Day"
             elements.startButton.hidden = false
+            elements.startZenButton.hidden = false
             elements.pauseButton.hidden = false
             elements.recoverButton.hidden = true
         },
@@ -201,13 +224,16 @@ export function createGameView() {
             elements.overlay.style.display = "none"
         },
 
-        showGameOver(description, recoveryAvailable) {
+        showGameOver(description, recoveryAvailable, mode = GAME_MODES.CLASSIC) {
+            const isZen = mode === GAME_MODES.ZEN
             elements.overlayTitle.textContent = "Game Over!"
             elements.overlayDescription.textContent = description
             elements.pauseButton.hidden = true
             elements.recoverButton.hidden = !recoveryAvailable
-            elements.startButton.textContent = "Start Again"
+            elements.startButton.textContent = isZen ? "Try Classic Mode" : "Play Classic Again"
+            elements.startZenButton.textContent = isZen ? "Play Zen Again" : "Try Zen Mode"
             elements.startButton.hidden = false
+            elements.startZenButton.hidden = false
             elements.overlay.style.display = "flex"
         },
 
@@ -216,6 +242,7 @@ export function createGameView() {
             elements.overlayTitle.textContent = "Get Ready!"
             elements.overlayDescription.textContent = `Counting resumes in ${secondsRemaining} second${suffix}.`
             elements.startButton.hidden = true
+            elements.startZenButton.hidden = true
             elements.recoverButton.hidden = true
             elements.pauseButton.hidden = true
             elements.overlay.style.display = "flex"
@@ -226,6 +253,7 @@ export function createGameView() {
             elements.overlayDescription.textContent = "The game is paused. Resume when you’re ready."
             elements.startButton.textContent = "Resume"
             elements.startButton.hidden = false
+            elements.startZenButton.hidden = true
             elements.recoverButton.hidden = true
             elements.pauseButton.hidden = true
             elements.overlay.style.display = "flex"
@@ -238,6 +266,7 @@ export function createGameView() {
         prepareRecovery() {
             elements.recoverButton.hidden = true
             elements.startButton.hidden = true
+            elements.startZenButton.hidden = true
             elements.pauseButton.hidden = true
             elements.overlayTitle.textContent = "Get Ready!"
             elements.overlay.style.display = "flex"

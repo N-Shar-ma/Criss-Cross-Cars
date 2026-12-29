@@ -41,7 +41,7 @@
         <section class="desk-area" aria-label="Car tally">
             <div class="notepad">
                 <div class="notepad-header">
-                    <span>LEFT → RIGHT [S / D]</span>
+                    <span id="hint-ltr">LEFT → RIGHT [S / D]</span>
                     <span>Count: <span id="count-ltr">0</span></span>
                 </div>
                 <div class="tally-grid" id="tally-ltr" aria-label="Left-to-right tally marks"></div>
@@ -51,7 +51,7 @@
 
             <div class="notepad">
                 <div class="notepad-header">
-                    <span>RIGHT → LEFT [K / J]</span>
+                    <span id="hint-rtl">RIGHT → LEFT [K / J]</span>
                     <span>Count: <span id="count-rtl">0</span></span>
                 </div>
                 <div class="tally-grid" id="tally-rtl" aria-label="Right-to-left tally marks"></div>
@@ -62,11 +62,14 @@
             <h1 id="overlay-title">Criss Cross Cars</h1>
             <p id="overlay-desc">
                 Watch the road through the gap in the bushes and tally the cars passing by.<br><br>
-                <strong>Left → Right cars:</strong> Press <b>S</b> (1–4) and <b>D</b> (5th slash), or swipe vertically (1–4) / diagonally (5th slash) on the left half.<br>
-                <strong>Right → Left cars:</strong> Press <b>K</b> (1–4) and <b>J</b> (5th slash), or swipe vertically (1–4) / diagonally (5th slash) on the right half.<br><br>
+                <strong>Classic Mode:</strong> Press <b>S</b> (1–4) and <b>D</b> (5th slash) for Left → Right, or <b>K</b> (1–4) and <b>J</b> (5th slash) for Right → Left. On touch screens, swipe vertically (1–4) or diagonally (5th slash) on the matching half.<br>
+                <strong>Zen Mode:</strong> A calmer run where only <b>S</b> / <b>K</b> (or vertical swipes) are needed for every car, including every 5th tally slash.<br><br>
                 Ignore walkers/bikers. Don't miss a car or miscount. Stay focused and maximise your tally!
             </p>
-            <button id="start-btn" type="button">Start Counting</button>
+            <div class="overlay-actions">
+                <button id="start-btn" type="button">Start Classic</button>
+                <button id="start-zen-btn" type="button" class="btn-zen">Start Zen Mode</button>
+            </div>
             <button id="recover-btn" type="button" hidden>Trade 5 tallies to continue</button>
         </section>
     </main>

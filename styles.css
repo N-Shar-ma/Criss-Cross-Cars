@@ -26,6 +26,8 @@
     --color-overlay: rgba(20, 16, 12, 0.85);
     --color-highlight: #e0c068;
     --color-highlight-hover: #f0d484;
+    --color-zen-accent: #8fb398;
+    --color-zen-accent-hover: #a5c7ad;
     --color-focus: #fff;
 
     --font-monospace: "Courier New", Courier, monospace;
@@ -551,10 +553,15 @@ button {
     border: none;
     border-radius: var(--radius-small);
     cursor: pointer;
+    transition: background 160ms ease, transform 160ms ease;
 }
 
 button:hover {
     background: var(--color-highlight-hover);
+}
+
+button:active {
+    transform: translateY(1px);
 }
 
 button:focus-visible {
@@ -562,7 +569,22 @@ button:focus-visible {
     outline-offset: 3px;
 }
 
-#overlay-screen button + button {
+.overlay-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.67cqw;
+}
+
+.btn-zen {
+    background: var(--color-zen-accent);
+}
+
+.btn-zen:hover {
+    background: var(--color-zen-accent-hover);
+}
+
+#recover-btn {
     margin-top: 2cqh;
 }
 
