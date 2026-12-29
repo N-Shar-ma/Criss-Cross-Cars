@@ -1,5 +1,7 @@
+import { GAME_MODES } from "./gameModes.js"
 import { saveHighScores } from "./highScores.js"
 
+const VALID_GAME_MODES = new Set(Object.values(GAME_MODES))
 const CAR_COLORS = Object.freeze(["#c0392b", "#2980b9", "#d4ac0d", "#ecf0f1", "#8e44ad", "#16a085"])
 const TIME_DISPLAY_DECIMAL_PLACES = 1
 const MILLISECONDS_PER_SECOND = 1000
@@ -24,6 +26,7 @@ const RTL_OFFSCREEN_X = 1.111111
 
 export function createGame(view, highScores) {
     const state = {
+        mode: GAME_MODES.CLASSIC,
         running: false,
         startTime: 0,
         elapsed: 0,
@@ -46,7 +49,11 @@ export function createGame(view, highScores) {
     let activePointerId = null
     let touchStartPosition = null
 
-    function startGame() {
+    function isZenMode() {
+        return state.mode === GAME_MODES.ZEN
+    }
+
+    function startGame(mode = state.mode) {
         const INITIAL_SPAWN_DELAY_SECONDS = 1
         const INITIAL_EVENT_DELAY_SECONDS = 8
 
@@ -58,6 +65,7 @@ export function createGame(view, highScores) {
 
         clearResumeCountdown()
 
+        state.mode = VALID_GAME_MODES.has(mode) ? mode : GAME_MODES.CLASSIC
         state.running = true
         state.isPaused = false
         state.startTime = performance.now()
@@ -73,7 +81,8 @@ export function createGame(view, highScores) {
         activePointerId = null
         touchStartPosition = null
 
-        view.resetGame()
+        view.resetGame(state.mode)
+        view.updateHighScores(highScores[state.mode])
         view.hideOverlay()
         lastFrame = performance.now()
         requestAnimationFrame(gameLoop)
@@ -83,11 +92,12 @@ export function createGame(view, highScores) {
         state.running = false
         state.isPaused = false
         clearResumeCountdown()
-        highScores.bestTime = Math.max(highScores.bestTime, state.elapsed)
-        highScores.bestLtr = Math.max(highScores.bestLtr, state.counts.ltr)
-        highScores.bestRtl = Math.max(highScores.bestRtl, state.counts.rtl)
+        const modeScores = highScores[state.mode]
+        modeScores.bestTime = Math.max(modeScores.bestTime, state.elapsed)
+        modeScores.bestLtr = Math.max(modeScores.bestLtr, state.counts.ltr)
+        modeScores.bestRtl = Math.max(modeScores.bestRtl, state.counts.rtl)
         saveHighScores(highScores)
-        view.updateHighScores(highScores)
+        view.updateHighScores(modeScores)
 
         state.pendingRecovery = direction && state.counts[direction] >= TALLY_SET_SIZE
             ? { direction, forgivenEntity }
@@ -96,7 +106,7 @@ export function createGame(view, highScores) {
             ? `\n\nTrade ${TALLY_SET_SIZE} ${direction === "ltr" ? "Left → Right" : "Right → Left"} tallies to continue.`
             : ""
         const description = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(TIME_DISPLAY_DECIMAL_PLACES)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}${recoveryText}`
-        view.showGameOver(description, Boolean(state.pendingRecovery))
+        view.showGameOver(description, Boolean(state.pendingRecovery), state.mode)
     }
 
     function tradeTallySet() {
@@ -223,14 +233,18 @@ export function createGame(view, highScores) {
     }
 
     function handleInput(direction, isSlashKey) {
+        if (isZenMode() && isSlashKey) return
+
         const nextCount = state.counts[direction] + 1
-        const expectsSlash = nextCount % TALLY_SET_SIZE === 0
-        if (isSlashKey !== expectsSlash) {
-            const expectedStroke = expectsSlash
-                ? `Wrong stroke! Every ${TALLY_SET_SIZE}th car needs a SLASH (${direction === "ltr" ? "D" : "J"}).`
-                : `Wrong stroke! Use a vertical line (${direction === "ltr" ? "S" : "K"}) for cars 1–${TALLY_SET_SIZE - 1}.`
-            endGame(expectedStroke, direction)
-            return
+        if (!isZenMode()) {
+            const expectsSlash = nextCount % TALLY_SET_SIZE === 0
+            if (isSlashKey !== expectsSlash) {
+                const expectedStroke = expectsSlash
+                    ? `Wrong stroke! Every ${TALLY_SET_SIZE}th car needs a SLASH (${direction === "ltr" ? "D" : "J"}).`
+                    : `Wrong stroke! Use a vertical line (${direction === "ltr" ? "S" : "K"}) for cars 1–${TALLY_SET_SIZE - 1}.`
+                endGame(expectedStroke, direction)
+                return
+            }
         }
 
         const visibleMin = GAP_VISIBLE_MIN_X + state.gapOffsetX
@@ -261,10 +275,14 @@ export function createGame(view, highScores) {
         const key = event.key.toLowerCase()
         if (key === "p") {
             pauseGame()
-        } else if (key === "s" || key === "d") {
-            handleInput("ltr", key === "d")
-        } else if (key === "j" || key === "k") {
-            handleInput("rtl", key === "j")
+        } else if (key === "s") {
+            handleInput("ltr", false)
+        } else if (key === "d" && !isZenMode()) {
+            handleInput("ltr", true)
+        } else if (key === "k") {
+            handleInput("rtl", false)
+        } else if (key === "j" && !isZenMode()) {
+            handleInput("rtl", true)
         }
     }
 
@@ -306,6 +324,8 @@ export function createGame(view, highScores) {
         } else {
             return
         }
+        if (isSlash && isZenMode()) return
+
         const minimumSwipeDistance = isSlash
             ? MIN_DIAGONAL_SWIPE_DISTANCE
             : MIN_SWIPE_DISTANCE
