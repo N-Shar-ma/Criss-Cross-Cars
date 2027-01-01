@@ -234,17 +234,28 @@ export function createGame(view, highScores) {
         }
     }
 
-    function handleInput(direction, isSlashKey) {
-        if (isZenMode() && isSlashKey) return
+    function handleInput(direction, isSlashStroke, inputMethod) {
+        if (isZenMode() && isSlashStroke) return
+
+        view.setInputMethod(inputMethod)
 
         const nextCount = state.counts[direction] + 1
         if (!isZenMode()) {
             const expectsSlash = nextCount % TALLY_SET_SIZE === 0
-            if (isSlashKey !== expectsSlash) {
-                const expectedStroke = expectsSlash
-                    ? `Wrong stroke! Every ${TALLY_SET_SIZE}th car needs a SLASH (${direction === "ltr" ? "D" : "J"}).`
-                    : `Wrong stroke! Use a vertical line (${direction === "ltr" ? "S" : "K"}) for cars 1–${TALLY_SET_SIZE - 1}.`
-                endGame(expectedStroke, direction)
+            if (isSlashStroke !== expectsSlash) {
+                const swipeSide = direction === "ltr" ? "left" : "right"
+                const expectedControl = inputMethod === "touch"
+                    ? expectsSlash
+                        ? `a diagonal swipe on the ${swipeSide} half`
+                        : `a vertical swipe on the ${swipeSide} half`
+                    : expectsSlash
+                        ? `a SLASH (${direction === "ltr" ? "D" : "J"})`
+                        : `a vertical line (${direction === "ltr" ? "S" : "K"})`
+                const directionLabel = direction === "ltr" ? "Left → Right" : "Right → Left"
+                const errorMessage = expectsSlash
+                    ? `Wrong stroke! Every ${TALLY_SET_SIZE}th car going ${directionLabel} needs ${expectedControl}.`
+                    : `Wrong stroke! Use ${expectedControl} for cars 1–${TALLY_SET_SIZE - 1} going ${directionLabel}.`
+                endGame(errorMessage, direction)
                 return
             }
         }
@@ -278,13 +289,13 @@ export function createGame(view, highScores) {
         if (key === "p") {
             pauseGame()
         } else if (key === "s") {
-            handleInput("ltr", false)
+            handleInput("ltr", false, "keyboard")
         } else if (key === "d" && !isZenMode()) {
-            handleInput("ltr", true)
+            handleInput("ltr", true, "keyboard")
         } else if (key === "k") {
-            handleInput("rtl", false)
+            handleInput("rtl", false, "keyboard")
         } else if (key === "j" && !isZenMode()) {
-            handleInput("rtl", true)
+            handleInput("rtl", true, "keyboard")
         }
     }
 
@@ -350,7 +361,7 @@ export function createGame(view, highScores) {
             y: (startPosition.y + endPosition.y) / 2
         }
         view.showSwipeFeedback(feedbackType, feedbackSize, feedbackPosition)
-        handleInput(direction, isSlash)
+        handleInput(direction, isSlash, "touch")
     }
 
     function handlePointerCancel(event) {

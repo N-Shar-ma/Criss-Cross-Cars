@@ -8,7 +8,9 @@ const highScores = loadHighScores()
 const game = createGame(view, highScores)
 const hasTouchInput = (navigator.maxTouchPoints ?? 0) > 0 ||
     window.matchMedia?.("(pointer: coarse)").matches === true
-view.selectControlTab(hasTouchInput ? "touch" : "keyboard")
+const initialInputMethod = hasTouchInput ? "touch" : "keyboard"
+view.setInputMethod(initialInputMethod)
+view.selectControlTab(initialInputMethod)
 const gameViewport = document.getElementById("game-viewport")
 
 if (!gameViewport) {
@@ -57,7 +59,13 @@ instructionsView.addEventListener("keydown", event => {
 document.addEventListener("visibilitychange", () => {
     game.handleVisibilityChange(document.hidden)
 })
-window.addEventListener("keydown", game.handleKeyDown)
-gameViewport.addEventListener("pointerdown", game.handlePointerDown)
+window.addEventListener("keydown", event => {
+    view.setInputMethod("keyboard")
+    game.handleKeyDown(event)
+})
+gameViewport.addEventListener("pointerdown", event => {
+    view.setInputMethod(event.pointerType === "touch" ? "touch" : "keyboard")
+    game.handlePointerDown(event)
+})
 gameViewport.addEventListener("pointerup", game.handlePointerUp)
 gameViewport.addEventListener("pointercancel", game.handlePointerCancel)

@@ -17,12 +17,24 @@ const NIGHT_AMBIENT_TINT = "rgba(10, 15, 35, 0.35)"
 const CONTROL_TAB_TYPES = Object.freeze(["keyboard", "touch"])
 const NOTEPAD_HINTS = Object.freeze({
     [GAME_MODES.CLASSIC]: Object.freeze({
-        ltr: "LEFT → RIGHT [S / D]",
-        rtl: "RIGHT → LEFT [K / J]"
+        keyboard: Object.freeze({
+            ltr: "LEFT → RIGHT [S / D]",
+            rtl: "RIGHT → LEFT [K / J]"
+        }),
+        touch: Object.freeze({
+            ltr: "LEFT → RIGHT [ON LEFT HALF: VERTICAL / DIAGONAL SWIPE]",
+            rtl: "RIGHT → LEFT [ON RIGHT HALF: VERTICAL / DIAGONAL SWIPE]"
+        })
     }),
     [GAME_MODES.ZEN]: Object.freeze({
-        ltr: "LEFT → RIGHT [S]",
-        rtl: "RIGHT → LEFT [K]"
+        keyboard: Object.freeze({
+            ltr: "LEFT → RIGHT [S]",
+            rtl: "RIGHT → LEFT [K]"
+        }),
+        touch: Object.freeze({
+            ltr: "LEFT → RIGHT [ON LEFT HALF: VERTICAL SWIPE]",
+            rtl: "RIGHT → LEFT [ON RIGHT HALF: VERTICAL SWIPE]"
+        })
     })
 })
 
@@ -85,6 +97,8 @@ export function createGameView() {
     }
     const entityElements = new Map()
     let swipeFeedbackTimeout = null
+    let currentInputMethod = "keyboard"
+    let currentGameMode = GAME_MODES.CLASSIC
 
     function selectControlTab(controlType) {
         if (!CONTROL_TAB_TYPES.includes(controlType)) {
@@ -124,9 +138,23 @@ export function createGameView() {
     }
 
     function updateModeHints(mode) {
-        const hints = NOTEPAD_HINTS[mode] ?? NOTEPAD_HINTS[GAME_MODES.CLASSIC]
+        currentGameMode = mode
+        const modeHints = NOTEPAD_HINTS[mode] ?? NOTEPAD_HINTS[GAME_MODES.CLASSIC]
+        const hints = modeHints[currentInputMethod]
         elements.hintLtr.textContent = hints.ltr
         elements.hintRtl.textContent = hints.rtl
+    }
+
+    function setInputMethod(inputMethod) {
+        if (!CONTROL_TAB_TYPES.includes(inputMethod)) {
+            throw new Error(`Unknown input method: ${inputMethod}`)
+        }
+
+        currentInputMethod = inputMethod
+        updateModeHints(currentGameMode)
+        const hasKeyboardInput = inputMethod === "keyboard"
+        elements.pauseButton.textContent = hasKeyboardInput ? "Pause (P)" : "Pause"
+        elements.pauseButton.setAttribute("aria-label", hasKeyboardInput ? "Pause game (P)" : "Pause game")
     }
 
     function setModeActions(mode, isGameOver = false) {
@@ -316,6 +344,7 @@ export function createGameView() {
         },
 
         selectControlTab,
+        setInputMethod,
         handleControlTabKeyDown,
 
         showInstructions() {
