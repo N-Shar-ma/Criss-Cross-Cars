@@ -14,6 +14,7 @@ const CLEAR_SKY_COLOR = "#a8d8ea"
 const NIGHT_SKY_COLOR = "#1b263b"
 const CLEAR_AMBIENT_TINT = "rgba(0,0,0,0)"
 const NIGHT_AMBIENT_TINT = "rgba(10, 15, 35, 0.35)"
+const CONTROL_TAB_TYPES = Object.freeze(["keyboard", "touch"])
 const NOTEPAD_HINTS = Object.freeze({
     [GAME_MODES.CLASSIC]: Object.freeze({
         ltr: "LEFT → RIGHT [S / D]",
@@ -43,6 +44,16 @@ export function createGameView() {
         overlay: getElement("overlay-screen"),
         overlayTitle: getElement("overlay-title"),
         overlayDescription: getElement("overlay-desc"),
+        overlaySummary: getElement("overlay-summary"),
+        overlayResultReason: getElement("overlay-result-reason"),
+        resultTime: getElement("result-time"),
+        resultLtr: getElement("result-ltr"),
+        resultRtl: getElement("result-rtl"),
+        recoveryDetail: getElement("recovery-detail"),
+        instructionsView: getElement("instructions-view"),
+        backButton: getElement("back-btn"),
+        overlayActions: getElement("overlay-actions"),
+        howToPlayButton: getElement("how-to-play-btn"),
         startButton: getElement("start-btn"),
         startZenButton: getElement("start-zen-btn"),
         pauseButton: getElement("pause-btn"),
@@ -58,8 +69,55 @@ export function createGameView() {
         tallyLtr: getElement("tally-ltr"),
         tallyRtl: getElement("tally-rtl")
     }
+    const controlTabs = {
+        keyboard: getElement("control-keyboard-tab"),
+        touch: getElement("control-touch-tab")
+    }
+    const controlPanels = {
+        [GAME_MODES.CLASSIC]: {
+            keyboard: getElement("classic-keyboard-panel"),
+            touch: getElement("classic-touch-panel")
+        },
+        [GAME_MODES.ZEN]: {
+            keyboard: getElement("zen-keyboard-panel"),
+            touch: getElement("zen-touch-panel")
+        }
+    }
     const entityElements = new Map()
     let swipeFeedbackTimeout = null
+
+    function selectControlTab(controlType) {
+        if (!CONTROL_TAB_TYPES.includes(controlType)) {
+            throw new Error(`Unknown control tab: ${controlType}`)
+        }
+
+        for (const tabType of CONTROL_TAB_TYPES) {
+            const isSelected = tabType === controlType
+            controlTabs[tabType].setAttribute("aria-selected", String(isSelected))
+            controlTabs[tabType].tabIndex = isSelected ? 0 : -1
+        }
+        for (const panels of Object.values(controlPanels)) {
+            for (const tabType of CONTROL_TAB_TYPES) {
+                panels[tabType].hidden = tabType !== controlType
+            }
+        }
+    }
+
+    function handleControlTabKeyDown(event, controlType) {
+        let nextTabType = null
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            nextTabType = controlType === "keyboard" ? "touch" : "keyboard"
+        } else if (event.key === "Home") {
+            nextTabType = CONTROL_TAB_TYPES[0]
+        } else if (event.key === "End") {
+            nextTabType = CONTROL_TAB_TYPES[CONTROL_TAB_TYPES.length - 1]
+        }
+        if (nextTabType === null) return
+
+        event.preventDefault()
+        selectControlTab(nextTabType)
+        controlTabs[nextTabType].focus()
+    }
 
     function getTallyGrid(direction) {
         return direction === "ltr" ? elements.tallyLtr : elements.tallyRtl
@@ -69,6 +127,26 @@ export function createGameView() {
         const hints = NOTEPAD_HINTS[mode] ?? NOTEPAD_HINTS[GAME_MODES.CLASSIC]
         elements.hintLtr.textContent = hints.ltr
         elements.hintRtl.textContent = hints.rtl
+    }
+
+    function setModeActions(mode, isGameOver = false) {
+        const isZen = mode === GAME_MODES.ZEN
+        elements.startButton.textContent = isGameOver
+            ? (isZen ? "Try Classic Mode" : "Play Classic Again")
+            : "Start Classic"
+        elements.startZenButton.textContent = isGameOver
+            ? (isZen ? "Play Zen Again" : "Try Zen Mode")
+            : "Start Zen Mode"
+        elements.startButton.classList.toggle("btn-primary", !isGameOver || !isZen)
+        elements.startButton.classList.toggle("btn-secondary", isGameOver && isZen)
+        elements.startZenButton.classList.toggle("btn-primary", !isGameOver || isZen)
+        elements.startZenButton.classList.toggle("btn-secondary", isGameOver && !isZen)
+
+        if (isZen) {
+            elements.overlayActions.insertBefore(elements.startZenButton, elements.startButton)
+        } else {
+            elements.overlayActions.insertBefore(elements.startButton, elements.startZenButton)
+        }
     }
 
     function clearSwipeFeedback() {
@@ -95,6 +173,19 @@ export function createGameView() {
             document.documentElement.style.setProperty("--ambient-tint", "rgba(0,0,0,0)")
             document.documentElement.style.setProperty("--sky-color", CLEAR_SKY_COLOR)
             elements.eventStatus.textContent = "Weather: Clear Day"
+            elements.overlayTitle.textContent = "Criss Cross Cars"
+            elements.overlayDescription.textContent = "Watch the gap in the bushes and count the cars that pass."
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = false
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.add("is-opening")
+            elements.overlayActions.classList.remove("is-single-action")
+            elements.overlaySummary.hidden = true
+            elements.recoveryDetail.hidden = true
+            setModeActions(mode)
             elements.startButton.hidden = false
             elements.startZenButton.hidden = false
             elements.pauseButton.hidden = false
@@ -224,14 +315,62 @@ export function createGameView() {
             elements.overlay.style.display = "none"
         },
 
-        showGameOver(description, recoveryAvailable, mode = GAME_MODES.CLASSIC) {
-            const isZen = mode === GAME_MODES.ZEN
+        selectControlTab,
+        handleControlTabKeyDown,
+
+        showInstructions() {
+            elements.overlayTitle.textContent = "How to Play"
+            elements.overlayDescription.textContent = "Count cars as they pass through the gap. Ignore walkers and bikers."
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.instructionsView.hidden = false
+            elements.backButton.hidden = false
+            elements.howToPlayButton.hidden = true
+            elements.overlaySummary.hidden = true
+            elements.recoverButton.hidden = true
+            elements.overlayActions.hidden = true
+            elements.backButton.focus()
+        },
+
+        showOpening() {
+            elements.overlayTitle.textContent = "Criss Cross Cars"
+            elements.overlayDescription.textContent = "Watch the gap in the bushes and count the cars that pass."
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = false
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.add("is-opening")
+            elements.overlayActions.classList.remove("is-single-action")
+            setModeActions(GAME_MODES.CLASSIC)
+            elements.howToPlayButton.focus()
+        },
+
+        showGameOver(result, mode = GAME_MODES.CLASSIC) {
             elements.overlayTitle.textContent = "Game Over!"
-            elements.overlayDescription.textContent = description
+            elements.overlayDescription.hidden = true
+            elements.overlay.setAttribute("aria-describedby", "overlay-result-reason")
+            elements.overlaySummary.hidden = false
+            elements.overlayResultReason.textContent = result.reason
+            elements.resultTime.textContent = result.elapsed.toFixed(TIME_DISPLAY_DECIMAL_PLACES)
+            elements.resultLtr.textContent = String(result.counts.ltr)
+            elements.resultRtl.textContent = String(result.counts.rtl)
+            elements.recoveryDetail.hidden = !result.recoveryDirection
+            if (result.recoveryDirection) {
+                const direction = result.recoveryDirection === "ltr" ? "Left → Right" : "Right → Left"
+                elements.recoveryDetail.textContent = `Continue this run by trading ${result.recoveryTallyCost} ${direction} tallies.`
+                elements.recoverButton.textContent = `Trade ${result.recoveryTallyCost} tallies to continue`
+            }
             elements.pauseButton.hidden = true
-            elements.recoverButton.hidden = !recoveryAvailable
-            elements.startButton.textContent = isZen ? "Try Classic Mode" : "Play Classic Again"
-            elements.startZenButton.textContent = isZen ? "Play Zen Again" : "Try Zen Mode"
+            elements.recoverButton.hidden = !result.recoveryDirection
+            elements.recoverButton.classList.toggle("btn-zen", mode === GAME_MODES.ZEN)
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = true
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.remove("is-opening", "is-single-action")
+            setModeActions(mode, true)
             elements.startButton.hidden = false
             elements.startZenButton.hidden = false
             elements.overlay.style.display = "flex"
@@ -241,6 +380,15 @@ export function createGameView() {
             const suffix = secondsRemaining === 1 ? "" : "s"
             elements.overlayTitle.textContent = "Get Ready!"
             elements.overlayDescription.textContent = `Counting resumes in ${secondsRemaining} second${suffix}.`
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.overlaySummary.hidden = true
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = true
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.remove("is-opening")
+            elements.overlayActions.classList.add("is-single-action")
             elements.startButton.hidden = true
             elements.startZenButton.hidden = true
             elements.recoverButton.hidden = true
@@ -251,7 +399,18 @@ export function createGameView() {
         showPaused() {
             elements.overlayTitle.textContent = "Paused"
             elements.overlayDescription.textContent = "The game is paused. Resume when you’re ready."
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.overlaySummary.hidden = true
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = true
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.remove("is-opening")
+            elements.overlayActions.classList.add("is-single-action")
             elements.startButton.textContent = "Resume"
+            elements.startButton.classList.add("btn-primary")
+            elements.startButton.classList.remove("btn-secondary")
             elements.startButton.hidden = false
             elements.startZenButton.hidden = true
             elements.recoverButton.hidden = true
@@ -265,6 +424,17 @@ export function createGameView() {
 
         prepareRecovery() {
             elements.recoverButton.hidden = true
+            elements.recoveryDetail.hidden = true
+            elements.overlaySummary.hidden = true
+            elements.overlayDescription.textContent = "Get ready to count again."
+            elements.overlayDescription.hidden = false
+            elements.overlay.setAttribute("aria-describedby", "overlay-desc")
+            elements.instructionsView.hidden = true
+            elements.backButton.hidden = true
+            elements.howToPlayButton.hidden = true
+            elements.overlayActions.hidden = false
+            elements.overlayActions.classList.remove("is-opening")
+            elements.overlayActions.classList.add("is-single-action")
             elements.startButton.hidden = true
             elements.startZenButton.hidden = true
             elements.pauseButton.hidden = true

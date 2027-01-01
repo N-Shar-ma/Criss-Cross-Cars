@@ -51,6 +51,7 @@
 - Use stable `data-*` attributes to connect dynamic controls to behavior. Prefer event delegation for repeated or frequently replaced elements when appropriate.
 - Use native forms and buttons for actions. Give inputs labels, connect validation messages to their fields, and provide visible, announced feedback for errors and important status changes.
 - Ensure interactive behavior is keyboard-accessible and provide appropriate accessible names, focus handling, and ARIA attributes where native HTML is insufficient.
+- When choosing input-specific help, prefer the actual input that opened it; use device capabilities as a fallback rather than inferring from screen size alone.
 
 ## CSS
 
@@ -62,6 +63,7 @@
 - Anchor moving entities to their owning playfield and express their placement relative to it; use explicit stacking order for overlapping depth planes.
 - Preserve asset aspect ratios when conveying perspective; scale uniformly rather than independently compressing width or height.
 - Check that hidden, disabled, selected, and error states remain visually and functionally distinct.
+- If a custom display rule can override the browser's `[hidden]` behavior, add an explicit hidden-state rule and verify the corresponding transitions.
 
 ## Persistence
 

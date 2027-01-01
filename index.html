@@ -59,18 +59,67 @@
         </section>
 
         <section id="overlay-screen" aria-labelledby="overlay-title" aria-describedby="overlay-desc">
-            <h1 id="overlay-title">Criss Cross Cars</h1>
-            <p id="overlay-desc">
-                Watch the road through the gap in the bushes and tally the cars passing by.<br><br>
-                <strong>Classic Mode:</strong> Press <b>S</b> (1–4) and <b>D</b> (5th slash) for Left → Right, or <b>K</b> (1–4) and <b>J</b> (5th slash) for Right → Left. On touch screens, swipe vertically (1–4) or diagonally (5th slash) on the matching half.<br>
-                <strong>Zen Mode:</strong> A calmer run where only <b>S</b> / <b>K</b> (or vertical swipes) are needed for every car, including every 5th tally slash.<br><br>
-                Ignore walkers/bikers. Don't miss a car or miscount. Stay focused and maximise your tally!
+            <header class="overlay-heading">
+                <button id="back-btn" type="button" class="btn-secondary btn-small" hidden>Back</button>
+                <h1 id="overlay-title">Criss Cross Cars</h1>
+            </header>
+            <p id="overlay-desc" class="overlay-intro">
+                Watch the gap in the bushes and count the cars that pass.
             </p>
-            <div class="overlay-actions">
-                <button id="start-btn" type="button">Start Classic</button>
-                <button id="start-zen-btn" type="button" class="btn-zen">Start Zen Mode</button>
+            <section id="instructions-view" aria-labelledby="overlay-title" hidden>
+                <div class="control-tabs" role="tablist" aria-label="Input method">
+                    <button id="control-keyboard-tab" class="control-tab" type="button" role="tab" aria-selected="true" aria-controls="classic-keyboard-panel zen-keyboard-panel" tabindex="0" data-control-type="keyboard">Keyboard</button>
+                    <button id="control-touch-tab" class="control-tab" type="button" role="tab" aria-selected="false" aria-controls="classic-touch-panel zen-touch-panel" tabindex="-1" data-control-type="touch">Touch</button>
+                </div>
+                <div class="control-legend" aria-label="Mode controls">
+                    <section class="control-mode" aria-labelledby="classic-controls-title">
+                        <h2 id="classic-controls-title">Classic</h2>
+                        <div id="classic-keyboard-panel" class="control-panel" role="tabpanel" aria-labelledby="control-keyboard-tab" tabindex="0">
+                            <p><span>Left → Right</span><kbd>S</kbd> for 1–4, <kbd>D</kbd> for the 5th slash</p>
+                            <p><span>Right → Left</span><kbd>K</kbd> for 1–4, <kbd>J</kbd> for the 5th slash</p>
+                        </div>
+                        <div id="classic-touch-panel" class="control-panel" role="tabpanel" aria-labelledby="control-touch-tab" tabindex="0" hidden>
+                            <p><span>Left → Right</span>On the left half, swipe vertically for 1–4 and diagonally for the 5th slash.</p>
+                            <p><span>Right → Left</span>On the right half, swipe vertically for 1–4 and diagonally for the 5th slash.</p>
+                        </div>
+                    </section>
+                    <section class="control-mode" aria-labelledby="zen-controls-title">
+                        <h2 id="zen-controls-title">Zen</h2>
+                        <div id="zen-keyboard-panel" class="control-panel" role="tabpanel" aria-labelledby="control-keyboard-tab" tabindex="0">
+                            <p><span>Left → Right</span><kbd>S</kbd> for every tally</p>
+                            <p><span>Right → Left</span><kbd>K</kbd> for every tally</p>
+                        </div>
+                        <div id="zen-touch-panel" class="control-panel" role="tabpanel" aria-labelledby="control-touch-tab" tabindex="0" hidden>
+                            <p><span>Left → Right</span>Swipe vertically on the left half for every tally.</p>
+                            <p><span>Right → Left</span>Swipe vertically on the right half for every tally.</p>
+                        </div>
+                    </section>
+                </div>
+            </section>
+            <div id="overlay-summary" class="overlay-summary" hidden>
+                <p id="overlay-result-reason" class="overlay-result-reason"></p>
+                <dl class="result-stats">
+                    <div class="result-stat">
+                        <dt>Time</dt>
+                        <dd><span id="result-time">0.0</span>s</dd>
+                    </div>
+                    <div class="result-stat">
+                        <dt>Left → Right</dt>
+                        <dd id="result-ltr">0</dd>
+                    </div>
+                    <div class="result-stat">
+                        <dt>Right → Left</dt>
+                        <dd id="result-rtl">0</dd>
+                    </div>
+                </dl>
+                <p id="recovery-detail" class="recovery-detail" hidden></p>
             </div>
-            <button id="recover-btn" type="button" hidden>Trade 5 tallies to continue</button>
+            <button id="recover-btn" type="button" hidden>Continue</button>
+            <div id="overlay-actions" class="overlay-actions is-opening">
+                <button id="start-btn" type="button" class="btn-primary btn-classic">Start Classic</button>
+                <button id="start-zen-btn" type="button" class="btn-zen">Start Zen Mode</button>
+                <button id="how-to-play-btn" type="button" class="btn-secondary">How to Play</button>
+            </div>
         </section>
     </main>
 </body>

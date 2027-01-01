@@ -102,11 +102,13 @@ export function createGame(view, highScores) {
         state.pendingRecovery = direction && state.counts[direction] >= TALLY_SET_SIZE
             ? { direction, forgivenEntity }
             : null
-        const recoveryText = state.pendingRecovery
-            ? `\n\nTrade ${TALLY_SET_SIZE} ${direction === "ltr" ? "Left → Right" : "Right → Left"} tallies to continue.`
-            : ""
-        const description = `${reason}\n\nTime Lasted: ${state.elapsed.toFixed(TIME_DISPLAY_DECIMAL_PLACES)}s\nLeft → Right Counted: ${state.counts.ltr} | Right → Left Counted: ${state.counts.rtl}${recoveryText}`
-        view.showGameOver(description, Boolean(state.pendingRecovery), state.mode)
+        view.showGameOver({
+            reason,
+            elapsed: state.elapsed,
+            counts: { ...state.counts },
+            recoveryDirection: state.pendingRecovery?.direction ?? null,
+            recoveryTallyCost: state.pendingRecovery ? TALLY_SET_SIZE : null
+        }, state.mode)
     }
 
     function tradeTallySet() {
