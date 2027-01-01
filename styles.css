@@ -476,7 +476,7 @@ body {
     z-index: var(--z-swipe-feedback);
     left: 50%;
     top: 50%;
-    width: clamp(10px, 1.8cqw, 20px);
+    width: clamp(8px, 1.5cqw, 20px);
     height: var(--swipe-feedback-size, 18cqh);
     border-radius: var(--radius-pill);
     background: var(--color-swipe-mark);
@@ -489,7 +489,7 @@ body {
 #swipe-feedback[data-swipe-type="diagonal"] {
     width: var(--swipe-feedback-size, 12cqw);
     height: clamp(10px, 1.8cqw, 20px);
-    transform: translate(-50%, -50%) rotate(-28deg);
+    transform: translate(-50%, -50%) rotate(var(--swipe-feedback-angle, -28deg));
 }
 
 #swipe-feedback.is-visible {
@@ -502,7 +502,7 @@ body {
     }
 
     48% {
-        opacity: 0.78;
+        opacity: 0.3;
     }
 
     100% {

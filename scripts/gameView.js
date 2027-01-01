@@ -230,18 +230,18 @@ export function createGameView() {
             }
         },
 
-        showSwipeFeedback(type, size, position) {
+        showSwipeFeedback(type, size, position, angleDegrees = -SWIPE_FEEDBACK_DIAGONAL_ANGLE_DEGREES) {
             const bounds = elements.gameViewport.getBoundingClientRect()
             const thickness = Math.min(
                 Math.max(bounds.width * SWIPE_FEEDBACK_THICKNESS_RATIO, MIN_SWIPE_FEEDBACK_THICKNESS_PX),
                 MAX_SWIPE_FEEDBACK_THICKNESS_PX
             )
-            const diagonalAngle = Math.PI * SWIPE_FEEDBACK_DIAGONAL_ANGLE_DEGREES / 180
+            const diagonalAngle = Math.PI * angleDegrees / 180
             const halfWidth = type === "diagonal"
-                ? (size * Math.cos(diagonalAngle) + thickness * Math.sin(diagonalAngle)) / 2
+                ? (size * Math.abs(Math.cos(diagonalAngle)) + thickness * Math.abs(Math.sin(diagonalAngle))) / 2
                 : thickness / 2
             const halfHeight = type === "diagonal"
-                ? (size * Math.sin(diagonalAngle) + thickness * Math.cos(diagonalAngle)) / 2
+                ? (size * Math.abs(Math.sin(diagonalAngle)) + thickness * Math.abs(Math.cos(diagonalAngle))) / 2
                 : size / 2
             const centerX = Math.min(Math.max(position.x * bounds.width, halfWidth), bounds.width - halfWidth)
             const centerY = Math.min(Math.max(position.y * bounds.height, halfHeight), bounds.height - halfHeight)
@@ -250,6 +250,7 @@ export function createGameView() {
             elements.swipeFeedback.style.left = `${centerX}px`
             elements.swipeFeedback.style.top = `${centerY}px`
             elements.swipeFeedback.style.setProperty("--swipe-feedback-size", `${size}px`)
+            elements.swipeFeedback.style.setProperty("--swipe-feedback-angle", `${angleDegrees}deg`)
             elements.swipeFeedback.hidden = false
             elements.swipeFeedback.classList.remove("is-visible")
             void elements.swipeFeedback.offsetWidth

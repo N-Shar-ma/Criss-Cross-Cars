@@ -360,7 +360,8 @@ export function createGame(view, highScores) {
             x: (startPosition.x + endPosition.x) / 2,
             y: (startPosition.y + endPosition.y) / 2
         }
-        view.showSwipeFeedback(feedbackType, feedbackSize, feedbackPosition)
+        const feedbackAngle = Math.atan2(deltaY, deltaX) * 180 / Math.PI
+        view.showSwipeFeedback(feedbackType, feedbackSize, feedbackPosition, feedbackAngle)
         handleInput(direction, isSlash, "touch")
     }
 
